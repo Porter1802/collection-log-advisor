@@ -1,1 +1,10 @@
 backend/tests/fixtures/local/
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+*.tsbuildinfo
+data/
+frontend/test-results/
+frontend/playwright-report/
