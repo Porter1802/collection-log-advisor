@@ -4,6 +4,7 @@ import { api, isNoDatasetError } from "../api/client";
 import { keys } from "../api/keys";
 import { SyncBar } from "../components/SyncBar";
 import { NoDatasetNotice } from "../components/NoDatasetNotice";
+import { formatPct } from "../lib/format";
 import { DifficultyBars } from "../components/DifficultyBars";
 
 export default function Stats() {
@@ -19,7 +20,7 @@ export default function Stats() {
     );
   }
   const s = query.data;
-  const pct = s && s.total > 0 ? (s.completed / s.total) * 100 : 0;
+  const pct = s && s.total > 0 ? s.completed / s.total : 0;
 
   return (
     <section>
@@ -29,7 +30,7 @@ export default function Stats() {
       {s && (
         <>
           <h2 className="overall">
-            {s.completed} / {s.total} ({pct.toFixed(1)}%)
+            {s.completed} / {s.total} ({formatPct(pct)})
           </h2>
           <div className="bars-grid">
             <DifficultyBars

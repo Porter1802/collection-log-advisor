@@ -64,7 +64,7 @@ export function SyncBar({ rsn }: { rsn: string }) {
       <button type="button" disabled={syncing || syncNow.isPending} onClick={() => syncNow.mutate()}>
         Sync now
       </button>
-      {cooling && <span className="muted">Cooling down</span>}
+      {cooling && <span className="muted">{syncNow.error?.message}</span>}
       {syncNow.isError && !cooling && <span className="error">{syncNow.error.message}</span>}
       <label className="toggle">
         <input

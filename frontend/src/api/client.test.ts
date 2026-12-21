@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { ApiError, isCooldownError, isNoDatasetError } from "./client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, api, isCooldownError, isNoDatasetError } from "./client";
 
 describe("ApiError", () => {
   it("uses string detail", () => {
@@ -27,5 +27,22 @@ describe("guards", () => {
     expect(isNoDatasetError(new ApiError(503, {}))).toBe(true);
     expect(isNoDatasetError(new ApiError(429, {}))).toBe(false);
     expect(isNoDatasetError(null)).toBe(false);
+  });
+});
+
+describe("request headers", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("always sends X-Requested-With: cla", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ attempt_id: 1 }), { status: 202 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await api.refreshDataset();
+    await api.setSettings("x", true);
+    await api.dataset();
+    for (const call of fetchMock.mock.calls) {
+      const init = (call as unknown as [string, RequestInit])[1];
+      expect((init.headers as Record<string, string>)["X-Requested-With"]).toBe("cla");
+    }
+    const put = (fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1];
+    expect((put.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
   });
 });

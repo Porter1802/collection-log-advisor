@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { keys } from "../api/keys";
-import { formatHours } from "../lib/format";
+import { formatChance, formatHours, formatPct } from "../lib/format";
 import type { ActivityResult } from "../api/types";
 
 interface Props {
@@ -34,7 +34,7 @@ export function ActivityDrawer({ rsn, row, onClose }: Props) {
         <>
           <Times r={row} />
           <p>
-            Slots: {row.slots_left}/{row.slots_total} left · {row.pct_complete.toFixed(1)}% complete
+            Slots: {row.slots_left}/{row.slots_total} left · {formatPct(row.pct_complete)} complete
           </p>
           <p className="muted">Open an RSN to see item details and edit rates.</p>
         </>
@@ -54,14 +54,31 @@ function RsnDetail({ rsn, row }: { rsn: string; row: ActivityResult }) {
   const d = detail.data;
   const [cph, setCph] = useState("");
   const [extra, setExtra] = useState("");
+  // Seed the form from the server once per activity (the drawer is keyed by activity). A later
+  // refetch (e.g. a Temple sync finishing) only re-seeds while the user has no unsaved edits, or
+  // right after a save / reset.
+  const seeded = useRef<{ cph: string; extra: string } | null>(null);
+  const forceSeed = useRef(false);
   useEffect(() => {
-    if (d) {
-      setCph(d.result.cph === null ? "" : String(d.result.cph));
-      setExtra(String(d.result.extra_hours));
+    if (!d) return;
+    const next = {
+      cph: d.result.cph === null ? "" : String(d.result.cph),
+      extra: String(d.result.extra_hours),
+    };
+    const prev = seeded.current;
+    const pristine = prev === null || (cph === prev.cph && extra === prev.extra);
+    if (pristine || forceSeed.current) {
+      setCph(next.cph);
+      setExtra(next.extra);
+      forceSeed.current = false;
     }
+    seeded.current = next;
   }, [d]);
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: keys.rsnComputed(rsn) });
+  const invalidate = () => {
+    forceSeed.current = true;
+    return qc.invalidateQueries({ queryKey: keys.rsnComputed(rsn) });
+  };
   const save = useMutation({
     mutationFn: () => {
       if (!d) throw new Error("not loaded");
@@ -132,28 +149,34 @@ function RsnDetail({ rsn, row }: { rsn: string; row: ActivityResult }) {
         {reset.isError && <p className="error">{reset.error.message}</p>}
       </form>
       {d.notes && <p className="muted">{d.notes}</p>}
+      <div className="table-scroll">
       <table className="items">
         <thead>
           <tr>
             <th>Item</th>
+            <th>ID</th>
+            <th>Diff.</th>
             <th>State</th>
             <th>Category</th>
-            <th>K</th>
+            <th title="1/K for random drops, K for exact (kc)">Chance</th>
           </tr>
         </thead>
         <tbody>
           {d.items.map((it) => (
             <tr key={it.item_id}>
               <td>{it.name}</td>
+              <td>{it.item_id}</td>
+              <td>{it.difficulty}</td>
               <td>
                 <span className={`badge ${it.state}`}>{it.state}</span>
               </td>
               <td>{it.category}</td>
-              <td>{it.k}</td>
+              <td>{formatChance(it.category, it.k)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
     </>
   );
 }

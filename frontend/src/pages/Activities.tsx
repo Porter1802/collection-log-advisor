@@ -14,7 +14,7 @@ import type { ActivityResult } from "../api/types";
 import { SyncBar } from "../components/SyncBar";
 import { NoDatasetNotice } from "../components/NoDatasetNotice";
 import { ActivityDrawer } from "../components/ActivityDrawer";
-import { formatHours } from "../lib/format";
+import { formatHours, formatPct } from "../lib/format";
 import { cycleTag, matchesTags, type TagState } from "../lib/tagFilter";
 import { sortRows } from "../lib/sortActivities";
 
@@ -62,7 +62,7 @@ const columns = [
   col.accessor("pct_complete", {
     id: "pct",
     header: "% complete",
-    cell: (c) => `${c.getValue().toFixed(1)}%`,
+    cell: (c) => formatPct(c.getValue()),
   }),
   col.display({ id: "tags", header: "Tags", cell: (c) => c.row.original.tags.join(", ") }),
 ];
@@ -221,6 +221,7 @@ export default function Activities() {
             {rows.length} of {query.data.length} activities
           </p>
           <div className="with-drawer">
+            <div className="table-scroll">
             <table className="activities">
               <thead>
                 {table.getHeaderGroups().map((hg) => (
@@ -266,6 +267,7 @@ export default function Activities() {
                 ))}
               </tbody>
             </table>
+            </div>
             {selectedRow && (
               <ActivityDrawer
                 key={selectedRow.name}

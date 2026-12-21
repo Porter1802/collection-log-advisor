@@ -14,6 +14,12 @@ describe("relativeTime", () => {
     expect(relativeTime(ago(2 * 86400), now)).toBe("2 days ago");
     expect(relativeTime(ago(90 * 86400), now)).toBe("3 months ago");
   });
+  it("never reads 0 hours or 60 min near the hour boundary", () => {
+    expect(relativeTime(ago(3570), now)).toBe("59 min ago");
+    expect(relativeTime(ago(3599), now)).toBe("59 min ago");
+    expect(relativeTime(ago(3600), now)).toBe("1 hour ago");
+    expect(relativeTime(ago(45), now)).toBe("1 min ago");
+  });
   it("clamps future and handles null", () => {
     expect(relativeTime(ago(-500), now)).toBe("just now");
     expect(relativeTime(null, now)).toBe("never");

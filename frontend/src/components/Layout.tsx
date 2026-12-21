@@ -1,11 +1,25 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useNavigate, useParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
-import { SHEET_URL, STALE_DAYS } from "../constants";
+import { keys } from "../api/keys";
+import { DATASET_POLL_MS, MAX_RSN_LENGTH, STALE_DAYS, sheetUrl } from "../constants";
+import { RefreshButton } from "./RefreshButton";
+
+/** Dataset info; polls every few seconds while there is no data yet or an import is running. */
+export function useDatasetInfo() {
+  return useQuery({
+    queryKey: keys.dataset,
+    queryFn: api.dataset,
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      return d && (!d.active || d.refreshing) ? DATASET_POLL_MS : false;
+    },
+  });
+}
 
 function DatasetBanner() {
-  const { data } = useQuery({ queryKey: ["dataset"], queryFn: api.dataset });
+  const { data } = useDatasetInfo();
   if (!data) return null;
   const attempt = data.last_attempt;
   const failed = attempt?.ok === false;
@@ -13,8 +27,9 @@ function DatasetBanner() {
   if (!data.active) {
     return (
       <div className="banner" role="alert">
-        No data loaded yet.
-        {failed && ` Last attempt failed (${when}): ${attempt?.error ?? "unknown error"}`}
+        {data.refreshing ? "No data loaded yet, importing the sheet..." : "No data loaded yet."}
+        {failed && ` Last attempt failed (${when}): ${attempt?.error ?? "unknown error"}`}{" "}
+        <RefreshButton label="Retry import" />
       </div>
     );
   }
@@ -25,7 +40,8 @@ function DatasetBanner() {
     <div className="banner" role="alert">
       {failed && `Latest sheet refresh failed (${when}): ${attempt?.error ?? "unknown error"}. `}
       {stale &&
-        `Showing data fetched ${new Date(data.fetched_at as string).toLocaleDateString()}, more than ${STALE_DAYS} days ago.`}
+        `Showing data fetched ${new Date(data.fetched_at as string).toLocaleDateString()}, more than ${STALE_DAYS} days ago.`}{" "}
+      <RefreshButton label="Retry import" />
     </div>
   );
 }
@@ -34,7 +50,20 @@ export default function Layout() {
   const { rsn } = useParams();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
-  const { data: dataset } = useQuery({ queryKey: ["dataset"], queryFn: api.dataset });
+  const { data: dataset } = useDatasetInfo();
+  const qc = useQueryClient();
+
+  // A new sheet snapshot became active (first import finished, or the sheet changed):
+  // refetch everything that depends on it so pages fill in without a reload.
+  const seenDatasetId = useRef<number | null | undefined>(undefined);
+  useEffect(() => {
+    if (!dataset) return;
+    const prev = seenDatasetId.current;
+    seenDatasetId.current = dataset.dataset_id;
+    if (prev !== undefined && prev !== dataset.dataset_id) {
+      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "dataset" });
+    }
+  }, [dataset, qc]);
 
   const go = (e: FormEvent) => {
     e.preventDefault();
@@ -58,6 +87,7 @@ export default function Layout() {
             onChange={(e) => setInput(e.target.value)}
             placeholder={rsn ? `RSN: ${rsn}` : "Enter RSN"}
             aria-label="RSN"
+            maxLength={MAX_RSN_LENGTH}
           />
           <button type="submit">Go</button>
         </form>
@@ -75,7 +105,7 @@ export default function Layout() {
         <Outlet />
       </main>
       <footer className="footer">
-        <a href={SHEET_URL} target="_blank" rel="noreferrer">
+        <a href={sheetUrl(dataset?.sheet_id)} target="_blank" rel="noreferrer">
           Data: Log Adviser by Main Mukkor, {dataset?.version ?? "unknown version"}
         </a>
       </footer>

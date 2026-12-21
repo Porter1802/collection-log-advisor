@@ -21,11 +21,11 @@ Set these environment variables on the `app` service (for example under `environ
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `SHEET_ID` | `1leQSz5gJdO1IqjVuSVpIvpQIA0P6ah18DMR8otnojuE` | Google Sheet to import |
-| `SHEET_REFRESH_CRON` | `0 4 * * *` | When to re-download the sheet (cron, server time) |
-| `TEMPLE_CACHE_MINUTES` | `15` | How long a player's Temple log counts as fresh |
-| `TEMPLE_COOLDOWN_SECONDS` | `60` | Minimum gap between Temple requests for one RSN |
-| `DATABASE_PATH` | `/data/app.db` | SQLite file |
-| `DATASET_KEEP` | `5` | Number of sheet snapshots to keep |
+| `SHEET_REFRESH_CRON` | `0 4 * * *` | When to re-download the sheet (cron, evaluated in UTC regardless of the container's `TZ`) |
+| `TEMPLE_CACHE_MINUTES` | `15` | How long a player's Temple log counts as fresh (0 or more) |
+| `TEMPLE_COOLDOWN_SECONDS` | `60` | Minimum gap between Temple requests for one RSN (10 or more) |
+| `DATABASE_PATH` | `/data/app.db` | SQLite file; its parent directory is created if missing |
+| `DATASET_KEEP` | `5` | Number of sheet snapshots to keep (1 or more) |
 | `SHEET_XLSX_PATH` | unset | Read this local xlsx instead of Google (offline use, tests) |
 | `TEMPLE_BASE_URL` | `https://templeosrs.com` | Temple API base URL |
 | `STATIC_DIR` | `/app/static` | Directory of the built frontend |
@@ -37,6 +37,30 @@ The app reads your collection log from TempleOSRS. To make it available, install
 ## Security
 
 There is no authentication: anyone who can reach the app can edit any RSN's overrides and settings. Keep it on a private network or behind your own reverse proxy.
+
+## Limits
+
+- RSNs must be 1-12 characters: letters, digits, spaces, `_` or `-`. Anything else is rejected with a 422 before a profile is created.
+- At most 4 TempleOSRS fetches run at the same time. Opening a page while all slots are busy simply doesn't start a sync; "Sync now" gets a 429 "Sync busy, try again shortly".
+- `POST /api/dataset/refresh` (and the "Refresh sheet" button) is limited to one attempt every 5 minutes; inside that window it returns 429.
+- Every state-changing API request (POST, PUT, DELETE under `/api`) must carry the header `X-Requested-With: cla`, otherwise it gets 403. The bundled frontend sends it; add it to any script that calls the API, for example `curl -X POST -H 'X-Requested-With: cla' http://localhost:8000/api/dataset/refresh`.
+
+## Run locally (dev)
+
+Backend (the SQLite directory is created if it does not exist):
+
+```
+cd backend
+DATABASE_PATH=./data/app.db uv run uvicorn --factory cla.api.app:create_default_app --port 8000 --reload
+```
+
+Frontend, in a second terminal (Vite proxies `/api` to port 8000):
+
+```
+cd frontend && npm ci && npm run dev
+```
+
+Open the URL Vite prints (usually `http://localhost:5173`). Set `SHEET_XLSX_PATH=../backend/tests/fixtures/mini_sheet.xlsx` on the backend to work offline.
 
 ## Development and tests
 

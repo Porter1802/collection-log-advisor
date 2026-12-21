@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import { keys } from "../api/keys";
 import { api } from "../api/client";
+import { MAX_RSN_LENGTH } from "../constants";
 
 export default function Home() {
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const rsns = useQuery({ queryKey: ["rsns"], queryFn: api.rsns });
-  const dataset = useQuery({ queryKey: ["dataset"], queryFn: api.dataset });
+  const dataset = useQuery({ queryKey: keys.dataset, queryFn: api.dataset });
 
   const go = (e: FormEvent) => {
     e.preventDefault();
@@ -24,6 +26,7 @@ export default function Home() {
           onChange={(e) => setInput(e.target.value)}
           placeholder="Your RSN"
           aria-label="RSN"
+          maxLength={MAX_RSN_LENGTH}
           autoFocus
         />
         <button type="submit">Open</button>

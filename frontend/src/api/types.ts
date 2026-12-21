@@ -9,6 +9,9 @@ export interface Attempt {
 }
 
 export interface DatasetInfo {
+  /** Changes whenever a different sheet snapshot becomes active. */
+  dataset_id: number | null;
+  sheet_id: string;
   version: string | null;
   date: string | null;
   fetched_at: string | null;
@@ -60,6 +63,7 @@ export interface ActivityResult {
   difficulty: number | null;
   slots_left: number;
   slots_total: number;
+  /** Fraction 0..1 (not a percentage); render with formatPct. */
   pct_complete: number;
   tags: string[];
 }

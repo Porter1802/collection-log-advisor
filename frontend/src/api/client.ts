@@ -54,9 +54,11 @@ export function isNoDatasetError(e: unknown): e is ApiError & { body: NoDatasetB
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method };
+  // The backend rejects state-changing requests without this header (cross-site POST guard).
+  const headers: Record<string, string> = { "X-Requested-With": "cla" };
+  const init: RequestInit = { method, headers };
   if (body !== undefined) {
-    init.headers = { "Content-Type": "application/json" };
+    headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
   }
   const res = await fetch(path, init);

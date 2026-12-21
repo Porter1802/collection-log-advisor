@@ -5,6 +5,8 @@ import { keys } from "../api/keys";
 import type { RateOverrideIn } from "../api/types";
 import { SyncBar } from "../components/SyncBar";
 import { NoDatasetNotice } from "../components/NoDatasetNotice";
+import { RefreshButton } from "../components/RefreshButton";
+import { relativeTime } from "../lib/relativeTime";
 
 const show = (v: number | null) => (v === null ? "default" : String(v));
 
@@ -14,6 +16,7 @@ export default function Settings() {
   const activities = useQuery({ queryKey: keys.activities(rsn), queryFn: () => api.activities(rsn) });
   const slots = useQuery({ queryKey: keys.slots(rsn), queryFn: () => api.slots(rsn) });
   const orphans = useQuery({ queryKey: keys.orphans(rsn), queryFn: () => api.orphans(rsn) });
+  const dataset = useQuery({ queryKey: keys.dataset, queryFn: api.dataset });
 
   const onSuccess = () => qc.invalidateQueries({ queryKey: keys.rsnComputed(rsn) });
   const clearRate = useMutation({ mutationFn: (name: string) => api.clearRate(rsn, name), onSuccess });
@@ -51,10 +54,20 @@ export default function Settings() {
       {err && <p className="error">{err.message}</p>}
       {mutErr && <p className="error">{mutErr.message}</p>}
 
+      <h2>Sheet data</h2>
+      <p className="muted">
+        {dataset.data?.active
+          ? `Version ${dataset.data.version ?? "unknown"}, last checked ${relativeTime(dataset.data.fetched_at)}. `
+          : "No sheet data loaded. "}
+        The sheet is re-imported automatically every day.{" "}
+        <RefreshButton label="Refresh sheet" />
+      </p>
+
       <h2>Custom rates</h2>
       {customRates.length === 0 ? (
         <p className="muted">No custom rates.</p>
       ) : (
+        <div className="table-scroll">
         <table className="activities">
           <thead>
             <tr>
@@ -79,12 +92,14 @@ export default function Settings() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
       <h2>Item overrides</h2>
       {overrides.length === 0 ? (
         <p className="muted">No item overrides.</p>
       ) : (
+        <div className="table-scroll">
         <table className="activities">
           <thead>
             <tr>
@@ -105,6 +120,7 @@ export default function Settings() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
       <h2>Orphans</h2>
@@ -113,6 +129,7 @@ export default function Settings() {
         <p className="muted">No orphans.</p>
       )}
       {orphans.data && orphans.data.rates.length > 0 && (
+        <div className="table-scroll">
         <table className="activities">
           <thead>
             <tr>
@@ -135,12 +152,22 @@ export default function Settings() {
                     value=""
                     disabled={reassign.isPending}
                     onChange={(e) => {
-                      if (e.target.value)
-                        reassign.mutate({
-                          from: o.activity_name,
-                          to: e.target.value,
-                          body: { cph: o.cph, extra_hours: o.extra_hours },
-                        });
+                      const target = e.target.value;
+                      if (!target) return;
+                      const existing = (activities.data ?? []).find((a) => a.name === target);
+                      if (
+                        existing &&
+                        (existing.cph_is_custom || existing.extra_is_custom) &&
+                        !window.confirm(
+                          `"${target}" already has a custom rate. Overwrite it with this one?`,
+                        )
+                      )
+                        return;
+                      reassign.mutate({
+                        from: o.activity_name,
+                        to: target,
+                        body: { cph: o.cph, extra_hours: o.extra_hours },
+                      });
                     }}
                   >
                     <option value="">Re-assign to…</option>
@@ -164,8 +191,10 @@ export default function Settings() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {orphans.data && orphans.data.items.length > 0 && (
+        <div className="table-scroll">
         <table className="activities">
           <thead>
             <tr>
@@ -186,6 +215,7 @@ export default function Settings() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );

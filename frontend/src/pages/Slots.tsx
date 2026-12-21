@@ -97,6 +97,7 @@ export default function Slots() {
           <p className="muted">
             {rows.length} of {query.data.length} slots
           </p>
+          <div className="table-scroll">
           <table className="activities slots">
             <thead>
               <tr>
@@ -128,6 +129,7 @@ export default function Slots() {
               ))}
             </tbody>
           </table>
+          </div>
         </>
       )}
     </section>
