@@ -22,6 +22,10 @@ def _active_flags(rows: tuple[MapRow, ...], completed: frozenset[int]) -> list[b
     return flags
 
 
+def _prob(r: MapRow) -> float:
+    return min(1.0, 1 / r.drop_rate)
+
+
 def _pick_smallest(rows: list[MapRow]) -> MapRow:
     return min(rows, key=lambda r: (r.drop_rate, r.item_id))
 
@@ -47,18 +51,21 @@ def _evaluate(
     fastest: int | None = None
     if not done and cph:
         extra_eff = 0.0 if started else extra
-        neither = [r for r in active if r.category == "neither"]
-        indep = [r for r in active if r.category == "independent"]
-        exact = [r for r in active if r.category in ("exact", "exact_independent")]
+        # Rows with K == 0 are free: available immediately, treated as exact.
+        free = [r for r in active if r.drop_rate == 0]
+        paid = [r for r in active if r.drop_rate != 0]
+        neither = [r for r in paid if r.category == "neither"]
+        indep = [r for r in paid if r.category == "independent"]
+        exact = free + [r for r in paid if r.category in ("exact", "exact_independent")]
 
         # Improved method
         random_rows = neither + indep
         t_rand: float | None = None
         if random_rows:
-            s = min(1.0, sum(1 / r.drop_rate for r in neither))
+            s = min(1.0, sum(_prob(r) for r in neither))
             prod = 1.0
             for r in indep:
-                prod *= 1 - 1 / r.drop_rate
+                prod *= 1 - _prob(r)
             p = 1 - (1 - s) * prod
             if p > 0:
                 t_rand = (1 / p) / cph + extra_eff
@@ -74,8 +81,8 @@ def _evaluate(
         # Sheet method
         terms: list[float] = []
         if neither:
-            terms.append(1 / sum(1 / r.drop_rate for r in neither))
-        for group in (indep, [r for r in exact if r.category == "exact"],
+            terms.append(1 / sum(_prob(r) for r in neither))
+        for group in (indep, [r for r in exact if r.category != "exact_independent"],
                       [r for r in exact if r.category == "exact_independent"]):
             if group:
                 terms.append(min(r.drop_rate for r in group))

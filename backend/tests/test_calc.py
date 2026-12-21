@@ -142,3 +142,28 @@ def test_detail_defaults_ignore_overrides():
     assert d.result.cph == 20 and d.result.extra_hours == 5
     assert [i.item_id for i in d.items] == [101, 102, 103, 104]
     assert d.items[3].category == "exact" and d.items[3].k == 500
+
+
+def test_free_neither_tier_k_zero():
+    d = make_ds(
+        [act(5, "Free", 10, 10, 1)],
+        [row(5, 1, 501, 100), row(5, 2, 502, 0, rp=True)],
+        {501: 1, 502: 1},
+    )
+    r = only(compute_activities(d, player()))
+    assert r.time_next_hours == approx(11.0) and r.fastest_item_id == 501
+    r = only(compute_activities(d, player(completed={501})))
+    assert r.time_next_hours == 0.0
+    assert r.time_next_sheet_hours == approx(1.0)
+    assert r.fastest_item_id == 502
+    assert activity_detail(d, player(completed={501}), "Free").items[1].category == "neither"
+
+
+def test_fractional_exact_k():
+    d = make_ds([act(6, "Frac", 10, 10, 0)], [row(6, 1, 601, 0.25, exact=True)], {601: 1})
+    assert only(compute_activities(d, player())).time_next_hours == approx(0.025)
+
+
+def test_random_fractional_k_clamped():
+    d = make_ds([act(7, "Fr", 10, 10, 0)], [row(7, 1, 701, 0.5, indep=True)], {701: 1})
+    assert only(compute_activities(d, player())).time_next_hours == approx(0.1)
