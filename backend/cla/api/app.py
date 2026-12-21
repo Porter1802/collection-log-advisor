@@ -5,6 +5,7 @@ from pathlib import Path
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
 from cla.api import routes_dataset, routes_rsn
@@ -67,6 +68,12 @@ def create_app(
         return JSONResponse(
             {"detail": "No dataset loaded yet", "last_attempt": last}, status_code=503
         )
+
+    @app.exception_handler(RequestValidationError)
+    async def _invalid(request: Request, exc: RequestValidationError):
+        # drop "input" so non-finite floats (inf) can't break JSON encoding
+        errors = [{k: v for k, v in e.items() if k not in ("input", "ctx")} for e in exc.errors()]
+        return JSONResponse({"detail": errors}, status_code=422)
 
     app.include_router(routes_dataset.router)
     app.include_router(routes_rsn.router)

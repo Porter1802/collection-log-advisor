@@ -120,8 +120,8 @@ class SlotRowOut(_Out):
 
 
 class RateOverrideIn(BaseModel):
-    cph: float | None = Field(default=None, ge=0)
-    extra_hours: float | None = Field(default=None, ge=0)
+    cph: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    extra_hours: float | None = Field(default=None, ge=0, allow_inf_nan=False)
 
 
 class SettingsIn(BaseModel):

@@ -7,6 +7,7 @@ from cla.api.deps import (
     SessionDep,
     SyncDep,
     existing_profile,
+    rsn_key,
     touch_profile,
 )
 from cla.api.schemas import (
@@ -49,22 +50,27 @@ def known_rsns(s: SessionDep) -> list[KnownRsnOut]:
 def get_profile(rsn: str, s: SessionDep, sync: SyncDep, tasks: BackgroundTasks) -> ProfileOut:
     p = touch_profile(s, rsn)
     key = p.rsn_key
-    if sync.needs_sync(key) and sync.begin(key):
-        tasks.add_task(sync.run, key)
-    return ProfileOut(
-        rsn_key=key,
-        display_name=p.display_name,
-        is_ironman=p.is_ironman,
-        sync=SyncStatusOut.model_validate(sync.status(key)),
-    )
+    started = sync.needs_sync(key) and sync.begin(key)
+    try:
+        return ProfileOut(
+            rsn_key=key,
+            display_name=p.display_name,
+            is_ironman=p.is_ironman,
+            sync=SyncStatusOut.model_validate(sync.status(key)),
+        )
+    finally:
+        if started:  # always schedule, so the in-flight key is released by run()
+            tasks.add_task(sync.run, key)
 
 
 @router.post("/rsn/{rsn}/sync", status_code=202)
 def sync_now(rsn: str, s: SessionDep, sync: SyncDep, tasks: BackgroundTasks):
     key = touch_profile(s, rsn).rsn_key
     if sync.begin(key):
-        tasks.add_task(sync.run, key)
-        return {"sync": SyncStatusOut.model_validate(sync.status(key))}
+        try:
+            return {"sync": SyncStatusOut.model_validate(sync.status(key))}
+        finally:
+            tasks.add_task(sync.run, key)
     body = {
         "detail": "Sync cooling down",
         "sync": SyncStatusOut.model_validate(sync.status(key)).model_dump(mode="json"),
@@ -112,9 +118,10 @@ def put_settings(rsn: str, body: SettingsIn, s: SessionDep) -> dict:
 
 @router.put("/rsn/{rsn}/overrides/{item_id}", status_code=204)
 def put_item_override(rsn: str, item_id: int, s: SessionDep, ds: DatasetDep) -> Response:
-    key = existing_profile(s, rsn).rsn_key
+    rsn_key(rsn)
     if item_id not in ds.slots:
         raise HTTPException(status_code=404, detail="Unknown item")
+    key = existing_profile(s, rsn).rsn_key
     profiles.set_item_override(s, key, item_id, True)
     s.commit()
     return Response(status_code=204)
@@ -132,10 +139,13 @@ def delete_item_override(rsn: str, item_id: int, s: SessionDep) -> Response:
 def put_rate_override(
     rsn: str, activity_name: str, body: RateOverrideIn, s: SessionDep, ds: DatasetDep
 ) -> dict:
-    key = existing_profile(s, rsn).rsn_key
-    if ds.activity_by_name(activity_name) is None:
+    key = rsn_key(rsn)
+    delete = body.cph is None and body.extra_hours is None
+    known = ds.activity_by_name(activity_name) is not None
+    if not known and not (delete and activity_name in profiles.rate_overrides(s, key)):
         raise HTTPException(status_code=404, detail="Unknown activity")
-    if body.cph is None and body.extra_hours is None:
+    existing_profile(s, rsn)
+    if delete:
         profiles.set_rate_override(s, key, activity_name, None)
     else:
         profiles.set_rate_override(

@@ -256,3 +256,29 @@ def test_touch_profile_survives_concurrent_create(session_factory, monkeypatch):
         p = deps.touch_profile(s, "Racer")
         assert p.rsn_key == "racer" and p.display_name == "Racer"
     assert calls["n"] == 2
+
+
+def test_put_null_rate_deletes_orphan(client):
+    client.get("/api/rsn/Test%20Player")
+    with sf_of(client)() as s:
+        profiles.set_rate_override(s, "test player", "Old activity", RateOverride(5, None))
+        s.commit()
+    r = client.put(
+        "/api/rsn/Test%20Player/rates/Old%20activity", json={"cph": None, "extra_hours": None}
+    )
+    assert r.status_code == 200
+    assert client.get("/api/rsn/Test%20Player/orphans").json()["rates"] == []
+    r = client.put("/api/rsn/Test%20Player/rates/Ghost", json={})
+    assert r.status_code == 404
+
+
+def test_rate_rejects_non_finite(client):
+    u = "/api/rsn/Test%20Player/rates/" + LONG_URL
+    assert client.put(u, content='{"cph": 1e309}',
+                      headers={"content-type": "application/json"}).status_code == 422
+
+
+def test_404_leaves_no_profile(client):
+    assert client.put("/api/rsn/Ghost%20Guy/overrides/999999").status_code == 404
+    assert client.put("/api/rsn/Ghost%20Guy/rates/Nope", json={"cph": 1}).status_code == 404
+    assert client.get("/api/rsns").json() == []
