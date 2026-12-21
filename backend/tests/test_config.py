@@ -16,3 +16,21 @@ def test_env_override_and_cache(monkeypatch):
     get_settings.cache_clear()
     assert get_settings() is get_settings()
     get_settings.cache_clear()
+
+
+import pytest
+from pydantic import ValidationError
+
+
+@pytest.mark.parametrize(
+    "field,bad,good",
+    [
+        ("temple_cooldown_seconds", 9, 10),
+        ("dataset_keep", 0, 1),
+        ("temple_cache_minutes", -1, 0),
+    ],
+)
+def test_setting_bounds(field, bad, good):
+    with pytest.raises(ValidationError):
+        Settings(**{field: bad})
+    assert getattr(Settings(**{field: good}), field) == good

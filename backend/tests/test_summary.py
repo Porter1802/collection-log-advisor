@@ -33,3 +33,16 @@ def test_slot_rows():
     assert (r3.completed, r3.source, r3.overridden) == (True, "override", True)
     assert (r4.completed, r4.source) == (False, None)
     assert r2.activity_count == 2 and r1.activity_count == 1
+
+
+def test_activity_count_is_distinct_activities():
+    slots = {1: Slot(1, "A", 1), 2: Slot(2, "B", 1)}
+    rows = (
+        MapRow(1, 1, 1, False, False, False, 10),
+        MapRow(1, 2, 1, False, False, False, 20),  # same item twice in one activity
+        MapRow(2, 1, 1, False, False, False, 10),
+        MapRow(1, 3, 2, False, False, False, 10),
+    )
+    acts = tuple(Activity(i, f"a{i}", 1, 1, 0, (), "", "") for i in (1, 2))
+    out = {r.item_id: r.activity_count for r in slot_rows(Dataset("t", None, acts, rows, slots), frozenset(), frozenset())}
+    assert out == {1: 2, 2: 1}

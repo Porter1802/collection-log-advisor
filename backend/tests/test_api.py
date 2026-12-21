@@ -14,6 +14,7 @@ from cla.db.session import make_session_factory, run_migrations
 from cla.engine.model import RateOverride
 from cla.temple.service import SyncService
 
+CSRF = {"X-Requested-With": "cla"}
 FIX = Path(__file__).parent / "fixtures"
 OK = json.loads((FIX / "temple_ok.json").read_text())
 LONG = "Looting skeletons in the ancient cavern (my notes / ancient page)"
@@ -63,7 +64,7 @@ def client(tmp_path, sync_sfs):
     s = make_settings(tmp_path, FIX / "mini_sheet.xlsx")
     sync = make_sync(s, sync_sfs)
     app = create_app(s, start_scheduler=False, sync_service=sync)
-    with TestClient(app) as c:
+    with TestClient(app, headers=CSRF) as c:
         d = wait_active(c)
         assert d["active"]
         yield c
@@ -177,7 +178,7 @@ def test_sync_cooldown(client):
 def test_sync_now_accepted(tmp_path, sync_sfs):
     s = make_settings(tmp_path, FIX / "mini_sheet.xlsx")
     sync = make_sync(s, sync_sfs)
-    with TestClient(create_app(s, start_scheduler=False, sync_service=sync)) as c:
+    with TestClient(create_app(s, start_scheduler=False, sync_service=sync), headers=CSRF) as c:
         wait_active(c)
         r = c.post("/api/rsn/New%20Guy/sync")
         assert r.status_code == 202
@@ -196,7 +197,7 @@ def test_empty_rsn_rejected(client):
 
 def test_no_dataset_503(tmp_path):
     s = make_settings(tmp_path, tmp_path / "missing.xlsx")
-    with TestClient(create_app(s, start_scheduler=False)) as c:
+    with TestClient(create_app(s, start_scheduler=False), headers=CSRF) as c:
         d = wait_active(c)
         assert d["active"] is False
         urls = [
@@ -225,7 +226,7 @@ def test_static_spa_fallback(tmp_path):
     (static / "assets" / "a.js").write_text("js")
     s = make_settings(tmp_path, FIX / "mini_sheet.xlsx")
     s.static_dir = str(static)
-    with TestClient(create_app(s, start_scheduler=False)) as c:
+    with TestClient(create_app(s, start_scheduler=False), headers=CSRF) as c:
         wait_active(c)
         assert c.get("/assets/a.js").text == "js"
         assert "spa" in c.get("/some/route").text
@@ -298,10 +299,158 @@ def test_failure_after_begin_releases_key(tmp_path, sync_sfs, monkeypatch):
 
     monkeypatch.setattr(sync, "status", flaky)
     app = create_app(s, start_scheduler=False, sync_service=sync)
-    with TestClient(app, raise_server_exceptions=False) as c:
+    with TestClient(app, raise_server_exceptions=False, headers=CSRF) as c:
         wait_active(c)
         assert c.get("/api/rsn/Test%20Player").status_code == 500
         assert "test player" not in sync._in_flight
         boom["n"] = 0
         assert c.post("/api/rsn/Test%20Player/sync").status_code == 500
         assert "test player" not in sync._in_flight
+
+
+# ---- RSN validation (I3a) ----
+
+RSN_ROUTES = [
+    ("get", "/api/rsn/{}"),
+    ("post", "/api/rsn/{}/sync"),
+    ("get", "/api/rsn/{}/activities"),
+    ("get", "/api/rsn/{}/activities/x"),
+    ("get", "/api/rsn/{}/slots"),
+    ("get", "/api/rsn/{}/stats"),
+    ("get", "/api/rsn/{}/orphans"),
+    ("put", "/api/rsn/{}/settings"),
+    ("put", "/api/rsn/{}/overrides/25624"),
+    ("delete", "/api/rsn/{}/overrides/25624"),
+    ("put", "/api/rsn/{}/rates/x"),
+    ("delete", "/api/rsn/{}/rates/x"),
+]
+
+
+@pytest.mark.parametrize("bad", ["a" * 13, "bad%24name", "caf%C3%A9", "a.b", "x%21"])
+def test_invalid_rsn_is_422_on_every_route(client, bad):
+    for method, tpl in RSN_ROUTES:
+        r = client.request(method.upper(), tpl.format(bad), json={})
+        assert r.status_code == 422, (method, tpl, r.text)
+        assert "1-12" in r.json()["detail"]
+    assert client.get("/api/rsns").json() == []  # no profile was created
+
+
+def test_invalid_rsn_is_422_before_dataset_check(tmp_path):
+    s = make_settings(tmp_path, tmp_path / "missing.xlsx")
+    with TestClient(create_app(s, start_scheduler=False), headers=CSRF) as c:
+        wait_active(c)
+        assert c.get("/api/rsn/" + "a" * 13 + "/activities").status_code == 422
+        assert c.get("/api/rsn/ok/activities").status_code == 503
+
+
+def test_valid_rsn_edges(client):
+    assert client.get("/api/rsn/Twelve%20Chars").status_code == 200  # 12 with a space
+    assert client.get("/api/rsn/a_b-c").json()["rsn_key"] == "a b c"
+    assert client.get("/api/rsn/" + "a" * 12).status_code == 200
+    assert client.get("/api/rsn/ab%20%20%20cd").json()["rsn_key"] == "ab cd"
+
+
+# ---- global Temple cap (I3b) ----
+
+
+def test_global_cap_sync_busy_and_page_open(tmp_path, sync_sfs):
+    s = make_settings(tmp_path, FIX / "mini_sheet.xlsx")
+    s.max_concurrent_syncs = 1
+    sync = make_sync(s, sync_sfs)
+    with TestClient(create_app(s, start_scheduler=False, sync_service=sync), headers=CSRF) as c:
+        wait_active(c)
+        assert sync.begin("occupier")  # holds the only slot
+        p = c.get("/api/rsn/Newcomer").json()
+        assert p["sync"]["syncing"] is False and p["sync"]["state"] == "never"
+        r = c.post("/api/rsn/Newcomer/sync")
+        assert r.status_code == 429
+        body = r.json()
+        assert body["detail"] == "Sync busy, try again shortly"
+        assert body["sync"]["state"] == "never"
+        sync.release("occupier")
+        assert c.post("/api/rsn/Newcomer/sync").status_code == 202
+
+
+# ---- CSRF header, refresh cooldown (M2) ----
+
+
+def test_state_changing_requests_need_header(client):
+    client.get("/api/rsn/Test%20Player")
+    bare = {"X-Requested-With": ""}
+    for method, url in [
+        ("post", "/api/dataset/refresh"),
+        ("post", "/api/rsn/Test%20Player/sync"),
+        ("put", "/api/rsn/Test%20Player/overrides/13262"),
+        ("delete", "/api/rsn/Test%20Player/overrides/13262"),
+        ("put", "/api/rsn/Test%20Player/settings"),
+    ]:
+        r = client.request(method.upper(), url, headers=bare)
+        assert r.status_code == 403, url
+    assert client.get("/api/dataset", headers=bare).status_code == 200
+
+
+def test_refresh_cooldown_and_running(tmp_path):
+    s = make_settings(tmp_path, FIX / "mini_sheet.xlsx")
+    with TestClient(create_app(s, start_scheduler=False), headers=CSRF) as c:
+        wait_active(c)
+        last = c.get("/api/dataset").json()["last_attempt"]
+        r = c.post("/api/dataset/refresh")
+        assert r.status_code == 429
+        assert r.json() == {"detail": "Refresh cooling down", "last_attempt": last}
+        # a running import keeps its behaviour: the running attempt id comes back
+        c.app.state.settings.refresh_min_interval_seconds = 0
+        r = c.post("/api/dataset/refresh")
+        assert r.status_code == 202 and "attempt_id" in r.json()
+        end = time.time() + 5
+        while c.get("/api/dataset").json()["refreshing"] and time.time() < end:
+            time.sleep(0.02)  # let the import thread finish before the engine is disposed
+
+
+def test_dataset_exposes_ids(client):
+    d = client.get("/api/dataset").json()
+    assert isinstance(d["dataset_id"], int)
+    assert d["sheet_id"] == "1leQSz5gJdO1IqjVuSVpIvpQIA0P6ah18DMR8otnojuE"
+
+
+# ---- misc ----
+
+
+def test_missing_asset_404_and_index_no_cache(tmp_path):
+    static = tmp_path / "static"
+    (static / "assets").mkdir(parents=True)
+    (static / "index.html").write_text("<html>spa</html>")
+    (static / "assets" / "a.js").write_text("js")
+    s = make_settings(tmp_path, FIX / "mini_sheet.xlsx")
+    s.static_dir = str(static)
+    with TestClient(create_app(s, start_scheduler=False), headers=CSRF) as c:
+        wait_active(c)
+        assert c.get("/assets/gone-abc123.js").status_code == 404
+        assert c.get("/assets/nested/dir").status_code == 404
+        assert c.get("/favicon.ico").status_code == 404
+        assert c.get("/missing.css").status_code == 404
+        assert c.get("/assets/a.js").status_code == 200
+        for u in ("/", "/rsn/Some%20Name/slots", "/index.html"):
+            r = c.get(u)
+            assert r.status_code == 200 and "spa" in r.text
+            assert r.headers["cache-control"] == "no-cache"
+
+
+def test_database_parent_dir_is_created(tmp_path):
+    s = make_settings(tmp_path, FIX / "mini_sheet.xlsx")
+    s.database_path = str(tmp_path / "deep" / "er" / "app.db")
+    with TestClient(create_app(s, start_scheduler=False), headers=CSRF) as c:
+        assert wait_active(c)["active"]
+    assert (tmp_path / "deep" / "er" / "app.db").exists()
+
+
+def test_pct_complete_is_a_fraction(client):
+    rows = client.get("/api/activities").json()
+    assert all(0 <= r["pct_complete"] <= 1 for r in rows)
+    assert any(0 < r["pct_complete"] < 1 or r["pct_complete"] == 0 for r in rows)
+    client.get("/api/rsn/Test%20Player")  # page-open sync loads the Temple fixture
+    rows = client.get("/api/rsn/Test%20Player/activities").json()
+    partial = [r for r in rows if r["slots_left"] not in (0, r["slots_total"])]
+    assert partial
+    for r in partial:
+        assert r["pct_complete"] == pytest.approx(1 - r["slots_left"] / r["slots_total"])
+        assert 0 < r["pct_complete"] < 1

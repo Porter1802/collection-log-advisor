@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
 
 from cla.api.deps import (
@@ -9,6 +9,7 @@ from cla.api.deps import (
     existing_profile,
     rsn_key,
     touch_profile,
+    valid_rsn,
 )
 from cla.api.schemas import (
     ActivityDetailOut,
@@ -30,6 +31,8 @@ from cla.engine.model import PlayerState, RateOverride
 from cla.engine.summary import compute_stats, slot_rows
 
 router = APIRouter(prefix="/api")
+# every /api/rsn/{rsn}... route validates the RSN before anything else runs
+rsn_router = APIRouter(prefix="/api", dependencies=[Depends(valid_rsn)])
 
 
 def _temple_items(s, key: str) -> frozenset[int]:
@@ -46,11 +49,11 @@ def known_rsns(s: SessionDep) -> list[KnownRsnOut]:
     return [KnownRsnOut.model_validate(p) for p in profiles.list_profiles(s)]
 
 
-@router.get("/rsn/{rsn}", response_model=ProfileOut)
+@rsn_router.get("/rsn/{rsn}", response_model=ProfileOut)
 def get_profile(rsn: str, s: SessionDep, sync: SyncDep, tasks: BackgroundTasks) -> ProfileOut:
     p = touch_profile(s, rsn)
     key = p.rsn_key
-    started = sync.needs_sync(key) and sync.begin(key)
+    started = sync.needs_sync(key) and sync.try_begin(key) == "started"
     try:
         out = ProfileOut(
             rsn_key=key,
@@ -67,10 +70,11 @@ def get_profile(rsn: str, s: SessionDep, sync: SyncDep, tasks: BackgroundTasks) 
     return out
 
 
-@router.post("/rsn/{rsn}/sync", status_code=202)
+@rsn_router.post("/rsn/{rsn}/sync", status_code=202)
 def sync_now(rsn: str, s: SessionDep, sync: SyncDep, tasks: BackgroundTasks):
     key = touch_profile(s, rsn).rsn_key
-    if sync.begin(key):
+    result = sync.try_begin(key)
+    if result == "started":
         try:
             out = {"sync": SyncStatusOut.model_validate(sync.status(key))}
         except BaseException:
@@ -79,20 +83,20 @@ def sync_now(rsn: str, s: SessionDep, sync: SyncDep, tasks: BackgroundTasks):
         tasks.add_task(sync.run, key)
         return out
     body = {
-        "detail": "Sync cooling down",
+        "detail": "Sync busy, try again shortly" if result == "busy" else "Sync cooling down",
         "sync": SyncStatusOut.model_validate(sync.status(key)).model_dump(mode="json"),
     }
     return JSONResponse(body, status_code=429)
 
 
-@router.get("/rsn/{rsn}/activities", response_model=list[ActivityResultOut])
+@rsn_router.get("/rsn/{rsn}/activities", response_model=list[ActivityResultOut])
 def rsn_activities(rsn: str, s: SessionDep, ds: DatasetDep) -> list[ActivityResultOut]:
     p = existing_profile(s, rsn)
     results = compute_activities(ds, _player(s, p.rsn_key, p.is_ironman))
     return [ActivityResultOut.model_validate(r) for r in results]
 
 
-@router.get("/rsn/{rsn}/activities/{activity_name:path}", response_model=ActivityDetailOut)
+@rsn_router.get("/rsn/{rsn}/activities/{activity_name:path}", response_model=ActivityDetailOut)
 def rsn_activity(rsn: str, activity_name: str, s: SessionDep, ds: DatasetDep) -> ActivityDetailOut:
     p = existing_profile(s, rsn)
     detail = activity_detail(ds, _player(s, p.rsn_key, p.is_ironman), activity_name)
@@ -101,21 +105,21 @@ def rsn_activity(rsn: str, activity_name: str, s: SessionDep, ds: DatasetDep) ->
     return ActivityDetailOut.model_validate(detail)
 
 
-@router.get("/rsn/{rsn}/slots", response_model=list[SlotRowOut])
+@rsn_router.get("/rsn/{rsn}/slots", response_model=list[SlotRowOut])
 def rsn_slots(rsn: str, s: SessionDep, ds: DatasetDep) -> list[SlotRowOut]:
     key = existing_profile(s, rsn).rsn_key
     rows = slot_rows(ds, _temple_items(s, key), profiles.item_overrides(s, key))
     return [SlotRowOut.model_validate(r) for r in rows]
 
 
-@router.get("/rsn/{rsn}/stats", response_model=StatsOut)
+@rsn_router.get("/rsn/{rsn}/stats", response_model=StatsOut)
 def rsn_stats(rsn: str, s: SessionDep, ds: DatasetDep) -> StatsOut:
     key = existing_profile(s, rsn).rsn_key
     completed = _temple_items(s, key) | profiles.item_overrides(s, key)
     return StatsOut.model_validate(compute_stats(ds, completed))
 
 
-@router.put("/rsn/{rsn}/settings")
+@rsn_router.put("/rsn/{rsn}/settings")
 def put_settings(rsn: str, body: SettingsIn, s: SessionDep) -> dict:
     key = existing_profile(s, rsn).rsn_key
     profiles.set_ironman(s, key, body.is_ironman)
@@ -123,7 +127,7 @@ def put_settings(rsn: str, body: SettingsIn, s: SessionDep) -> dict:
     return {"is_ironman": body.is_ironman}
 
 
-@router.put("/rsn/{rsn}/overrides/{item_id}", status_code=204)
+@rsn_router.put("/rsn/{rsn}/overrides/{item_id}", status_code=204)
 def put_item_override(rsn: str, item_id: int, s: SessionDep, ds: DatasetDep) -> Response:
     rsn_key(rsn)
     if item_id not in ds.slots:
@@ -134,7 +138,7 @@ def put_item_override(rsn: str, item_id: int, s: SessionDep, ds: DatasetDep) -> 
     return Response(status_code=204)
 
 
-@router.delete("/rsn/{rsn}/overrides/{item_id}", status_code=204)
+@rsn_router.delete("/rsn/{rsn}/overrides/{item_id}", status_code=204)
 def delete_item_override(rsn: str, item_id: int, s: SessionDep) -> Response:
     key = existing_profile(s, rsn).rsn_key
     profiles.set_item_override(s, key, item_id, False)
@@ -142,7 +146,7 @@ def delete_item_override(rsn: str, item_id: int, s: SessionDep) -> Response:
     return Response(status_code=204)
 
 
-@router.put("/rsn/{rsn}/rates/{activity_name:path}", status_code=200)
+@rsn_router.put("/rsn/{rsn}/rates/{activity_name:path}", status_code=200)
 def put_rate_override(
     rsn: str, activity_name: str, body: RateOverrideIn, s: SessionDep, ds: DatasetDep
 ) -> dict:
@@ -162,7 +166,7 @@ def put_rate_override(
     return {"activity_name": activity_name, "cph": body.cph, "extra_hours": body.extra_hours}
 
 
-@router.delete("/rsn/{rsn}/rates/{activity_name:path}", status_code=204)
+@rsn_router.delete("/rsn/{rsn}/rates/{activity_name:path}", status_code=204)
 def delete_rate_override(rsn: str, activity_name: str, s: SessionDep, request_ds: DatasetOptDep) -> Response:
     key = existing_profile(s, rsn).rsn_key
     has_override = activity_name in profiles.rate_overrides(s, key)
@@ -174,7 +178,7 @@ def delete_rate_override(rsn: str, activity_name: str, s: SessionDep, request_ds
     return Response(status_code=204)
 
 
-@router.get("/rsn/{rsn}/orphans", response_model=OrphansOut)
+@rsn_router.get("/rsn/{rsn}/orphans", response_model=OrphansOut)
 def rsn_orphans(rsn: str, s: SessionDep, ds: DatasetDep) -> OrphansOut:
     key = existing_profile(s, rsn).rsn_key
     rates = [

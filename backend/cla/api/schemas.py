@@ -21,6 +21,8 @@ class AttemptOut(_Out):
 
 
 class DatasetOut(BaseModel):
+    dataset_id: int | None
+    sheet_id: str
     version: str | None
     date: str | None
     fetched_at: datetime | None

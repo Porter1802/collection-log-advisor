@@ -28,7 +28,9 @@ def compute_stats(ds: Dataset, completed: frozenset[int]) -> Stats:
 def slot_rows(
     ds: Dataset, temple_items: frozenset[int], overrides: frozenset[int]
 ) -> list[SlotRow]:
-    mapped = Counter(r.item_id for r in ds.rows)
+    mapped: dict[int, set[int]] = {}
+    for r in ds.rows:
+        mapped.setdefault(r.item_id, set()).add(r.activity_idx)
     out = []
     for item_id, slot in ds.slots.items():
         in_temple = item_id in temple_items
@@ -41,7 +43,7 @@ def slot_rows(
                 completed=in_temple or overridden,
                 source="temple" if in_temple else "override" if overridden else None,
                 overridden=overridden,
-                activity_count=mapped[item_id],
+                activity_count=len(mapped.get(item_id, ())),
             )
         )
     return out

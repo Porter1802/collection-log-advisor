@@ -15,8 +15,16 @@ import httpx
 from cla.config import Settings
 from cla.db import models, profiles
 from cla.db.models import utcnow
-from cla.temple.client import TempleError, TempleLog, default_client, fetch_temple_log
+from cla.temple.client import (
+    TIMEOUT_SECONDS,
+    TempleError,
+    TempleLog,
+    default_client,
+    fetch_temple_log,
+)
 
+# An in-flight mark whose run() never happened expires after twice the Temple timeout.
+STALE_AFTER = timedelta(seconds=2 * TIMEOUT_SECONDS)
 EMPTY_LOG_ERROR = "Temple returned an empty log; keeping the cached one"
 
 
@@ -41,7 +49,7 @@ class SyncService:
         self._client_factory = client_factory
         self._clock = clock
         self._lock = threading.Lock()
-        self._in_flight: set[str] = set()
+        self._in_flight: dict[str, datetime] = {}  # key -> when begin() marked it
 
     def needs_sync(self, key: str) -> bool:
         with self._sf() as s:
@@ -51,11 +59,22 @@ class SyncService:
             age = self._clock() - log.fetched_at
             return age > timedelta(minutes=self._settings.temple_cache_minutes)
 
+    def _prune_stale(self, now: datetime) -> None:
+        """Caller holds the lock."""
+        for k, started in list(self._in_flight.items()):
+            if now - started > STALE_AFTER:
+                del self._in_flight[k]
+
     def begin(self, key: str) -> bool:
+        return self.try_begin(key) == "started"
+
+    def try_begin(self, key: str) -> Literal["started", "inflight", "cooldown", "busy"]:
+        """Claim a sync for `key`. "busy" means the global concurrency cap is full."""
         with self._lock:
-            if key in self._in_flight:
-                return False
             now = self._clock()
+            self._prune_stale(now)
+            if key in self._in_flight:
+                return "inflight"
             with self._sf() as s:
                 p = s.get(models.Profile, key)
                 if p is None:
@@ -66,23 +85,26 @@ class SyncService:
                     seconds=self._settings.temple_cooldown_seconds
                 ):
                     s.commit()
-                    return False
+                    return "cooldown"
+                if len(self._in_flight) >= self._settings.max_concurrent_syncs:
+                    s.commit()
+                    return "busy"
                 p.last_sync_attempt_at = now
                 s.commit()
-            self._in_flight.add(key)
-            return True
+            self._in_flight[key] = now
+            return "started"
 
     def release(self, key: str) -> None:
         """Drop the in-flight mark of a `begin` whose `run` will never happen."""
         with self._lock:
-            self._in_flight.discard(key)
+            self._in_flight.pop(key, None)
 
     def run(self, key: str) -> None:
         try:
             self._sync(key)
         finally:
             with self._lock:
-                self._in_flight.discard(key)
+                self._in_flight.pop(key, None)
 
     def _sync(self, key: str) -> None:
         with self._sf() as s:
@@ -112,6 +134,7 @@ class SyncService:
 
     def status(self, key: str) -> SyncStatus:
         with self._lock:
+            self._prune_stale(self._clock())
             syncing = key in self._in_flight
         with self._sf() as s:
             log = profiles.get_log(s, key)

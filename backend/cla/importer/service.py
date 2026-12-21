@@ -8,11 +8,24 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from cla.config import Settings
 from cla.db import datasets as db
-from cla.db.models import ImportAttempt, utcnow
+from cla.db.models import Dataset, ImportAttempt, utcnow
 from cla.importer.parse import SheetFormatError, parse_workbook
 from cla.importer.validate import content_hash, dataset_counts, validate_dataset
 
 log = logging.getLogger(__name__)
+
+MAX_REASONS = 10
+
+
+def summarize_reasons(reasons: list[str]) -> str:
+    """Banner text: the first MAX_REASONS reasons, then "...and N more". Full list goes to the log."""
+    if len(reasons) > MAX_REASONS:
+        log.warning("Import rejected, %d reasons: %s", len(reasons), "; ".join(reasons))
+    else:
+        log.warning("Import rejected: %s", "; ".join(reasons))
+    shown = "; ".join(reasons[:MAX_REASONS])
+    extra = len(reasons) - MAX_REASONS
+    return f"{shown}; …and {extra} more" if extra > 0 else shown
 
 
 class _Failure(Exception):
@@ -154,16 +167,21 @@ class ImportService:
         try:
             ds = parse_workbook(data)
         except SheetFormatError as e:
-            raise _Failure("; ".join(e.reasons)) from e
+            raise _Failure(summarize_reasons(list(e.reasons))) from e
         active = db.active_dataset(s)
         previous = None
         if active:
             previous = dataset_counts(db.load_dataset(s, active[0]))
         reasons = validate_dataset(ds, previous)
         if reasons:
-            raise _Failure("; ".join(reasons))
+            raise _Failure(summarize_reasons(reasons))
         h = content_hash(ds)
         if active and active[1] == h:
+            # unchanged sheet: still record that we checked, so the stale banner means stale
+            s.execute(
+                update(Dataset).where(Dataset.id == active[0]).values(fetched_at=utcnow())
+            )
+            s.commit()
             return active[0], False
         did = db.save_dataset(s, ds, h)
         db.activate(s, did)

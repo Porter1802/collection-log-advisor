@@ -6,6 +6,7 @@ from urllib.parse import quote_plus
 import httpx
 
 USER_AGENT = "collection-log-advisor (self-hosted)"
+TIMEOUT_SECONDS = 15
 
 
 class TempleError(Exception):
@@ -27,7 +28,7 @@ def temple_url(base: str, rsn_display: str) -> str:
 
 
 def default_client() -> httpx.Client:
-    return httpx.Client(timeout=15, headers={"User-Agent": USER_AGENT})
+    return httpx.Client(timeout=TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT})
 
 
 def _error_text(err: object) -> str:
@@ -54,10 +55,10 @@ def fetch_temple_log(client: httpx.Client, base: str, rsn_display: str) -> Templ
         payload = None
     # Error payloads carry the useful reason even on non-200 statuses.
     if isinstance(payload, dict):
-        if "error" in payload:
+        if payload.get("error"):
             raise TempleError(_error_text(payload["error"]))
         inner = payload.get("data")
-        if isinstance(inner, dict) and "error" in inner:
+        if isinstance(inner, dict) and inner.get("error"):
             raise TempleError(_error_text(inner["error"]))
     if resp.status_code != 200:
         raise TempleError(f"Temple request failed: HTTP {resp.status_code}")

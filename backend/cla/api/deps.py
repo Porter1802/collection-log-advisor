@@ -10,7 +10,7 @@ from cla.db import datasets as db_datasets
 from cla.db import models, profiles
 from cla.engine.model import Dataset
 from cla.importer.service import ImportService
-from cla.rsn import normalize_rsn
+from cla.rsn import RSN_RULE, RSN_VALID, normalize_rsn
 from cla.temple.service import SyncService
 
 
@@ -79,7 +79,14 @@ def rsn_key(rsn: str) -> str:
     key = normalize_rsn(rsn)
     if not key:
         raise HTTPException(status_code=422, detail="Empty RSN")
+    if not RSN_VALID.fullmatch(key):
+        raise HTTPException(status_code=422, detail=RSN_RULE)
     return key
+
+
+def valid_rsn(rsn: str) -> str:
+    """Router-level dependency: validates the {rsn} path parameter first."""
+    return rsn_key(rsn)
 
 
 def touch_profile(s: Session, rsn: str) -> models.Profile:

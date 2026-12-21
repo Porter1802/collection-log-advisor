@@ -167,3 +167,30 @@ def test_recover_stale_attempts(session_factory):
     a = attempt(session_factory, orphan)
     assert a.ok is False and a.error == "Interrupted (app restarted)"
     assert a.finished_at is not None
+
+
+def test_unchanged_refresh_bumps_fetched_at(session_factory, mini_bytes):
+    from datetime import timedelta
+
+    svc = make(session_factory, lambda: mini_bytes)
+    first = attempt(session_factory, svc.refresh())
+    old = models.utcnow() - timedelta(days=10)
+    with session_factory() as s:
+        s.get(models.Dataset, first.dataset_id).fetched_at = old
+        s.commit()
+    second = attempt(session_factory, svc.refresh())
+    assert second.ok and second.dataset_id == first.dataset_id
+    with session_factory() as s:
+        fetched = s.get(models.Dataset, first.dataset_id).fetched_at
+    assert fetched > old + timedelta(days=9)
+
+
+def test_rejection_text_is_capped(session_factory, mini_bytes, monkeypatch, caplog):
+    import cla.importer.service as svc_mod
+
+    reasons = [f"bad {i}" for i in range(25)]
+    monkeypatch.setattr(svc_mod, "validate_dataset", lambda ds, prev: reasons)
+    with caplog.at_level("WARNING"):
+        a = attempt(session_factory, make(session_factory, lambda: mini_bytes).refresh())
+    assert a.error == "; ".join(reasons[:10]) + "; …and 15 more"
+    assert "bad 24" not in a.error and "bad 24" in caplog.text

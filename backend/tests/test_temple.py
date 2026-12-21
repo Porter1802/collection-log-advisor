@@ -213,3 +213,47 @@ def test_overrides_and_ironman(session_factory):
         assert profiles.item_overrides(s, "a b") == frozenset({5})
         assert profiles.rate_overrides(s, "a b") == {"Zulrah": RateOverride(12.0, 1.0)}
         assert s.get(models.Profile, "a b").is_ironman is True
+
+
+def test_error_null_is_not_an_error():
+    assert fetch({**OK, "error": None}) == TempleLog(total=2, items={25624: 1, 29895: 3})
+    inner = {"data": {**OK["data"], "error": ""}}
+    assert fetch(inner) == TempleLog(total=2, items={25624: 1, 29895: 3})
+
+
+def test_error_still_raised_when_truthy():
+    with pytest.raises(TempleError, match="boom"):
+        fetch({"error": "boom", "data": OK["data"]})
+
+
+@respx.mock
+def test_global_cap_refuses_beyond_limit(session_factory, clock):
+    svc = SyncService(
+        session_factory, Settings(database_path="x", max_concurrent_syncs=2), clock=clock
+    )
+    assert svc.try_begin("a") == "started"
+    assert svc.try_begin("b") == "started"
+    assert svc.try_begin("c") == "busy"
+    assert svc.begin("c") is False
+    assert svc.try_begin("a") == "inflight"
+    svc.release("a")
+    assert svc.try_begin("c") == "started"
+    # a busy refusal does not stamp the cooldown, so it can start once capacity frees up
+    svc.release("b")
+    assert svc.try_begin("d") == "started"
+
+
+def test_default_cap_is_four(session_factory, clock):
+    svc = SyncService(session_factory, Settings(database_path="x"), clock=clock)
+    assert [svc.try_begin(f"k{i}") for i in range(5)] == ["started"] * 4 + ["busy"]
+
+
+def test_stale_in_flight_mark_expires(svc, clock):
+    assert svc.begin("iron man")  # run() never happens
+    assert svc.status("iron man").syncing is True
+    clock.advance(seconds=29)
+    assert svc.status("iron man").syncing is True
+    clock.advance(seconds=2)  # older than 2x the 15 s Temple timeout
+    assert svc.status("iron man").syncing is False
+    clock.advance(seconds=60)  # past the cooldown too
+    assert svc.begin("iron man") is True
