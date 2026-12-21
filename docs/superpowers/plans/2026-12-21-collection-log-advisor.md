@@ -13,7 +13,7 @@
 
 **Tech Stack:**
 - **Backend:** Python ≥3.12, uv, FastAPI, Pydantic v2, pydantic-settings, SQLAlchemy 2, Alembic, httpx, openpyxl, APScheduler 3.x, pytest, respx.
-- **Frontend:** React 18, TypeScript, Vite, TanStack Table v8, TanStack Query v5, React Router v6, Vitest, Playwright.
+- **Frontend:** React 18, TypeScript, Vite, TanStack Table v8, TanStack Query v5, React Router v7 (≥7.18.3; v6 has unfixed advisories), Vitest, Playwright.
 - **Packaging:** Docker, docker compose.
 
 **Spec:** `docs/superpowers/specs/2026-12-21-collection-log-advisor-design.md`. Executors read both documents. Section numbers below (§n) refer to the spec.
@@ -587,7 +587,7 @@ def test_full_parity(full_sheet_path):          # skipped if file absent
 
 - [ ] **Step 1: Scaffold.**
   - Run `npm create vite@latest frontend -- --template react-ts`.
-  - Add `@tanstack/react-table @tanstack/react-query react-router-dom@6`, and the dev deps `vitest @playwright/test`.
+  - Add `@tanstack/react-table @tanstack/react-query react-router@^7.18.3`, and the dev deps `vitest @playwright/test`.
   - Set the Vite dev proxy to `/api → http://127.0.0.1:8000`.
   - Set `build.outDir = "dist"`.
 - [ ] **Step 2: Write failing Vitest tests.**
