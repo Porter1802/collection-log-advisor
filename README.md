@@ -14,6 +14,22 @@ Then open `http://<host>:8000`. Data (SQLite) is stored in `./data`.
 
 The container runs as root. `./data` is created by Docker if missing and must be writable by the container.
 
+Two variables change where it listens and stores data, without editing `docker-compose.yml`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CLA_PORT` | `8000` | Host port published for the app |
+| `CLA_DATA` | `./data` | Host directory mounted at `/data` (use an absolute path when deployed from Portainer) |
+
+`docker compose up` always rebuilds the image from the current source (`pull_policy: build`).
+
+### Portainer (Git repository stack)
+
+Stacks → Add stack → Repository: repository URL `https://github.com/Porter1802/collection-log-advisor`, reference
+`refs/heads/main`, compose path `docker-compose.yml`. Under environment variables set `CLA_PORT` (a free host port) and
+`CLA_DATA` (an absolute host path, e.g. `/srv/clog/data`). Turn on GitOps updates to redeploy when `main` changes; each
+redeploy rebuilds the image.
+
 ## Configuration
 
 Set these environment variables on the `app` service (for example under `environment:` in `docker-compose.yml`).
