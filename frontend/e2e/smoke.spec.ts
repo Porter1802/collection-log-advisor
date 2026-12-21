@@ -14,7 +14,9 @@ test("home -> activities -> slots override -> stats", async ({ page }) => {
   // The toggle updates optimistically after an async step, so click and then poll rather than check().
   await box.click();
   await expect(box).toBeChecked();
-  await expect(row.locator("td").nth(3)).toHaveText("override");
+  const sourceCol = await page.locator("table.slots thead th").allTextContents().then((h) => h.indexOf("Source"));
+  expect(sourceCol).toBeGreaterThanOrEqual(0);
+  await expect(row.locator("td").nth(sourceCol)).toHaveText("override");
 
   await page.goto("/rsn/Test%20Player/stats");
   await expect(page.locator("h2.overall")).toContainText("3 /");

@@ -12,6 +12,8 @@ docker compose up -d
 
 Then open `http://<host>:8000`. Data (SQLite) is stored in `./data`.
 
+The container runs as root. `./data` is created by Docker if missing and must be writable by the container.
+
 ## Configuration
 
 Set these environment variables on the `app` service (for example under `environment:` in `docker-compose.yml`).
@@ -50,7 +52,7 @@ Frontend:
 cd frontend && npm ci && npx vitest run
 ```
 
-End-to-end smoke test (needs a built frontend and a Chromium; uses the mini fixture sheet and a Temple stub, no network):
+End-to-end smoke test (set `E2E_APP_PORT` / `E2E_TEMPLE_PORT` to change the default ports 8000 / 8765; needs a built frontend and a Chromium; uses the mini fixture sheet and a Temple stub, no network):
 
 ```
 cd frontend && npm run build && PW_CHROMIUM_PATH=/path/to/chromium npx playwright test --trace off
