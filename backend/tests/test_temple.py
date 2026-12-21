@@ -98,6 +98,14 @@ def test_invalid_json():
             fetch_temple_log(c, BASE, "x")
 
 
+def test_empty_message_timeout():
+    with respx.mock:
+        respx.get(API).mock(side_effect=httpx.ReadTimeout(""))
+        with httpx.Client() as c, pytest.raises(TempleError) as ei:
+            fetch_temple_log(c, BASE, "x")
+    assert str(ei.value) == "Temple request failed: ReadTimeout"
+
+
 def test_timeout():
     with respx.mock:
         respx.get(API).mock(side_effect=httpx.ConnectTimeout("slow"))
@@ -142,7 +150,9 @@ def test_empty_log_keeps_cache(svc, clock, session_factory):
     assert st.state == "fallback" and st.error == EMPTY_LOG_ERROR
     with session_factory() as s:
         log = profiles.get_log(s, "iron man")
-        assert log.items == {"25624": 1, "29895": 3} and log.total_finished == 2
+        assert profiles.log_items(log) == {25624: 1, 29895: 3} and log.total_finished == 2
+        assert profiles.completed_ids(log) == frozenset({25624, 29895})
+        assert profiles.completed_ids(None) == frozenset()
 
 
 @respx.mock

@@ -94,7 +94,7 @@ class SyncService:
         except TempleError as exc:
             error = str(exc)
         except Exception as exc:  # never let a sync crash the worker thread
-            error = f"Temple request failed: {exc}"
+            error = f"Temple request failed: {str(exc) or type(exc).__name__}"
         with self._sf() as s:
             if log is not None:
                 cached = profiles.get_log(s, key)

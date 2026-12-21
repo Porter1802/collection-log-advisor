@@ -47,7 +47,7 @@ def fetch_temple_log(client: httpx.Client, base: str, rsn_display: str) -> Templ
     try:
         resp = client.get(temple_url(base, rsn_display))
     except httpx.HTTPError as exc:
-        raise TempleError(f"Temple request failed: {exc or type(exc).__name__}") from exc
+        raise TempleError(f"Temple request failed: {str(exc) or type(exc).__name__}") from exc
     try:
         payload = resp.json()
     except ValueError:

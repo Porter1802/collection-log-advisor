@@ -34,6 +34,15 @@ def get_log(s: Session, key: str) -> models.PlayerLog | None:
     return s.get(models.PlayerLog, key)
 
 
+def log_items(log: models.PlayerLog) -> dict[int, int]:
+    """Cached items with int keys (JSON storage stringifies them)."""
+    return {int(k): v for k, v in log.items.items()}
+
+
+def completed_ids(log: models.PlayerLog | None) -> frozenset[int]:
+    return frozenset(log_items(log)) if log is not None else frozenset()
+
+
 def upsert_log(s: Session, key: str, log: TempleLog, at: datetime) -> None:
     row = s.get(models.PlayerLog, key)
     items = {str(k): v for k, v in log.items.items()}
