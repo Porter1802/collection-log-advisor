@@ -1,0 +1,8 @@
+import re
+
+_SEPARATORS = re.compile(r"[\s_-]+")
+
+
+def normalize_rsn(raw: str) -> str:
+    """Canonical profile key: lowercase, `_`/`-` treated as spaces, whitespace collapsed."""
+    return _SEPARATORS.sub(" ", raw).strip().lower()
