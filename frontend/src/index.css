@@ -1,0 +1,16 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+body { margin: 0; background: #14161a; color: #e3e5e8; }
+a { color: #6cb2ff; }
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+.header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 0.6rem 1rem; background: #1d2026; border-bottom: 1px solid #2c3037; }
+.brand { font-weight: 700; color: #fff; text-decoration: none; }
+.rsn-switch, .rsn-form { display: flex; gap: 0.4rem; }
+input { background: #0f1114; color: inherit; border: 1px solid #3a3f47; border-radius: 4px; padding: 0.35rem 0.5rem; }
+button { background: #2f6fd0; color: #fff; border: 0; border-radius: 4px; padding: 0.35rem 0.8rem; cursor: pointer; }
+nav { display: flex; gap: 0.9rem; margin-left: auto; }
+nav a { text-decoration: none; color: #aab; padding-bottom: 2px; }
+nav a.active { color: #fff; border-bottom: 2px solid #6cb2ff; }
+.banner { background: #5a3a00; color: #ffe2a8; padding: 0.6rem 1rem; border-bottom: 1px solid #8a5a00; }
+.main { flex: 1; padding: 1rem; max-width: 1200px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+.footer { padding: 0.8rem 1rem; font-size: 0.85rem; text-align: center; border-top: 1px solid #2c3037; }
+.muted { color: #8a8f98; }
