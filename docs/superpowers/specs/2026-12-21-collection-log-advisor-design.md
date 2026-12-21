@@ -1,7 +1,7 @@
 # Collection Log Advisor: design
 
 Date: 2026-12-21
-Status: draft, awaiting approval
+Status: awaiting approval
 
 ## 1. Intent
 
@@ -200,6 +200,7 @@ It returns plain data objects. It has no database or HTTP access, so it can be u
 ### 7.1 Per-activity setup
 - **`cph` (completions/hr):** the RSN's override if set, otherwise the iron or main value depending on the Ironman flag. If the iron value is blank, fall back to the main value *(builder's call; this doesn't happen in v1.4.2)*.
 - **`extra`:** the override if set, otherwise the sheet's extra hours.
+- **`started`:** true if any item of this activity is completed, whether from Temple or an override.
 - **No rate:** if `cph` is blank or 0, the activity has no time (shown as "—") and sorts last.
 - **Completed:** `completed(item)` is true if the item ID is in the Temple log or overridden by this RSN. Temple's `item.id` is the same ID space as the sheet's "Item ID": the sheet matches them directly with no translation (`COUNTIF('API import'!A:A, slot item ID)`), so no mapping table is needed.
 - **Map rows:** an activity's rows, in `seq` order, are `r1..rn`. Each row is active or not:
@@ -218,8 +219,9 @@ It returns plain data objects. It has no database or HTTP access, so it can be u
   - `P = 1 − (1 − Σ_neither 1/K) × Π_independent (1 − 1/K)`
   - Neither-items are mutually exclusive on the shared table, so their probabilities add. Independent items roll separately.
   - Clamp `Σ_neither` to at most 1.
-- **Random time:** `t_rand = (1/P) / cph + extra`, if any random rows are active.
-- **Exact time:** `t_exact = min(K over active exact and E&I rows) / cph + extra`.
+- **Extra time:** `extra_eff = 0 if started else extra`. This is a one-off cost before the first completion. Having any slot from the activity means it has been paid. (User decision.)
+- **Random time:** `t_rand = (1/P) / cph + extra_eff`, if any random rows are active.
+- **Exact time:** `t_exact = min(K over active exact and E&I rows) / cph + extra_eff`.
 - **Result:** `time_next = min(t_rand, t_exact)`.
   - If there are no active rows and no uncompleted items, the activity is **Done**.
   - If there are uncompleted items but no rate, there is no time.
@@ -237,7 +239,7 @@ It returns plain data objects. It has no database or HTTP access, so it can be u
 This reproduces the sheet exactly, using the same active set as 7.1:
 - `E_neither = 1 / Σ_neither(1/K)`.
 - `E_indep`, `E_exact` and `E_EI` are each the minimum K over active rows of that category.
-- Each available category's time is `E / cph + extra`.
+- Each available category's time is `E / cph + extra`. As in the sheet, `extra` is always added, even when the activity is started.
 - `time_next_sheet` is the minimum of those times.
 
 **Parity requirement:** using the full sheet with nothing completed and main rates, `time_next_sheet` equals the sheet's "List of activities" column O to the second for every activity.
@@ -406,7 +408,7 @@ All endpoints are JSON under `/api`.
 ## 13. Testing
 
 **Engine unit tests:**
-- hand-worked cases: Sire (neither + independent), the LMS cape chain (exact + requires previous), the Forestry duplicate item, an activity with no rate, an activity that is all done, and a locked easiest item
+- hand-worked cases: Sire (neither + independent), the LMS cape chain (exact + requires previous), the Forestry duplicate item, an activity with no rate, an activity that is all done, a locked easiest item, and extra time dropped once started (improved method) but kept (sheet method)
 - both methods
 - the fastest and easiest slot rules and tie-breaks
 
