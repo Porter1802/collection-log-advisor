@@ -3,8 +3,14 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile
+    image: collection-log-advisor:local
+    # Rebuild from the checked-out source on every `up` (and on every Portainer redeploy / GitOps update).
+    pull_policy: build
     ports:
-      - "8000:8000"
+      - "${CLA_PORT:-8000}:8000"
     volumes:
-      - "./data:/data"
+      - "${CLA_DATA:-./data}:/data"
+    labels:
+      # Built locally, so there is no registry image for Watchtower to update.
+      - com.centurylinklabs.watchtower.enable=false
     restart: unless-stopped
