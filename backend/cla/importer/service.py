@@ -1,13 +1,18 @@
+import logging
 import threading
 from collections.abc import Callable
 
 import httpx
+from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
 
 from cla.config import Settings
 from cla.db import datasets as db
+from cla.db.models import ImportAttempt, utcnow
 from cla.importer.parse import SheetFormatError, parse_workbook
 from cla.importer.validate import content_hash, dataset_counts, validate_dataset
+
+log = logging.getLogger(__name__)
 
 
 class _Failure(Exception):
@@ -45,16 +50,11 @@ class ImportService:
         resp.raise_for_status()
         return resp.content
 
-    def refresh(self) -> int:
-        """Run an import, blocking. Returns the attempt id."""
-        with self._lock:
-            return self._run(None)
-
-    def refresh_async(self) -> int:
+    def _begin(self) -> int | None:
+        """Take the lock and create the attempt row atomically; None if busy."""
         with self._guard:
             if not self._lock.acquire(blocking=False):
-                assert self._current_attempt is not None
-                return self._current_attempt
+                return None
             try:
                 with self._sf() as s:
                     attempt_id = db.start_attempt(s)
@@ -62,25 +62,64 @@ class ImportService:
                 self._lock.release()
                 raise
             self._current_attempt = attempt_id
+            return attempt_id
+
+    def _end(self) -> None:
+        with self._guard:
+            self._current_attempt = None
+            self._lock.release()
+
+    def refresh(self) -> int:
+        """Run an import, blocking. Returns the attempt id."""
+        while True:
+            attempt_id = self._begin()
+            if attempt_id is not None:
+                break
+            with self._lock:  # wait for the running import, then retry
+                pass
+        try:
+            return self._run(attempt_id)
+        finally:
+            self._end()
+
+    def refresh_async(self) -> int:
+        while True:
+            attempt_id = self._begin()
+            if attempt_id is not None:
+                break
+            with self._guard:
+                if self._current_attempt is not None:
+                    return self._current_attempt
+            # the run ended between the two steps; try again
 
         def work() -> None:
             try:
                 self._run(attempt_id)
+            except Exception:
+                log.exception("Import thread failed")
             finally:
-                self._lock.release()
+                self._end()
 
         self._thread = threading.Thread(target=work, daemon=True)
         self._thread.start()
         return attempt_id
 
-    def _run(self, attempt_id: int | None) -> int:
+    def recover_stale_attempts(self) -> None:
+        """Mark attempts left unfinished by a crash or restart as failed."""
         with self._sf() as s:
-            if attempt_id is None:
-                attempt_id = db.start_attempt(s)
-                self._current_attempt = attempt_id
-            changed = False
-            dataset_id: int | None = None
-            error: str | None = None
+            s.execute(
+                update(ImportAttempt)
+                .where(ImportAttempt.finished_at.is_(None))
+                .values(finished_at=utcnow(), ok=False, error="Interrupted (app restarted)")
+            )
+            s.commit()
+
+    def _run(self, attempt_id: int) -> int:
+        changed = False
+        dataset_id: int | None = None
+        error: str | None = None
+        s = self._sf()
+        try:
             try:
                 dataset_id, changed = self._import(s)
             except _Failure as e:
@@ -89,9 +128,22 @@ class ImportService:
             except Exception as e:  # noqa: BLE001 - recorded as a failed attempt
                 s.rollback()
                 error = f"Import failed: {type(e).__name__}: {e}"
-            db.finish_attempt(s, attempt_id, error is None, error, dataset_id)
+            try:
+                db.finish_attempt(s, attempt_id, error is None, error, dataset_id)
+            except Exception:
+                log.exception("finish_attempt failed; retrying with a fresh session")
+                try:
+                    with self._sf() as s2:
+                        db.finish_attempt(s2, attempt_id, error is None, error, dataset_id)
+                except Exception:
+                    log.exception("finish_attempt failed for attempt %s", attempt_id)
+        finally:
+            s.close()
         if changed:
-            self._on_change()
+            try:
+                self._on_change()
+            except Exception:
+                log.exception("on_change callback failed")
         return attempt_id
 
     def _import(self, s: Session) -> tuple[int, bool]:

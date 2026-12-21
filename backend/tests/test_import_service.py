@@ -63,12 +63,13 @@ def test_download_failure(session_factory):
     assert "no route" in a.error
 
 
-def test_other_exception(session_factory):
+def test_unreadable_workbook(session_factory):
     def boom():
         return b"not a zip"
 
     a = attempt(session_factory, make(session_factory, boom).refresh())
-    assert a.ok is False and a.error  # parse or generic failure, never raises
+    assert a.ok is False
+    assert a.error == "file is not a readable xlsx workbook: File is not a zip file"
 
 
 def test_unexpected_exception_text(session_factory, mini_bytes, monkeypatch):
@@ -108,3 +109,61 @@ def test_refresh_async_returns_running_attempt(session_factory, mini_bytes):
     svc._thread.join(5)
     assert not svc.running
     assert attempt(session_factory, first).ok is True
+
+
+def test_refresh_async_during_blocking_refresh(session_factory, mini_bytes):
+    gate = threading.Event()
+    started = threading.Event()
+
+    def slow():
+        started.set()
+        gate.wait(5)
+        return mini_bytes
+
+    svc = make(session_factory, slow)
+    result = []
+    t = threading.Thread(target=lambda: result.append(svc.refresh()))
+    t.start()
+    assert started.wait(5)
+    aid = svc.refresh_async()
+    gate.set()
+    t.join(5)
+    assert aid == result[0]
+    assert attempt(session_factory, aid).ok is True
+
+
+def test_finish_failure_still_finishes_attempt(session_factory, mini_bytes, monkeypatch):
+    import cla.importer.service as svc_mod
+
+    real = svc_mod.db.finish_attempt
+    calls = []
+
+    def flaky(*a, **k):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("db hiccup")
+        return real(*a, **k)
+
+    monkeypatch.setattr(svc_mod.db, "finish_attempt", flaky)
+    a = attempt(session_factory, make(session_factory, lambda: mini_bytes).refresh())
+    assert a.finished_at is not None and a.ok is True
+
+
+def test_on_change_failure_leaves_finished_attempt(session_factory, mini_bytes):
+    def bad():
+        raise RuntimeError("cache reload failed")
+
+    svc = make(session_factory, lambda: mini_bytes, bad)
+    a = attempt(session_factory, svc.refresh())
+    assert a.finished_at is not None and a.ok is True
+
+
+def test_recover_stale_attempts(session_factory):
+    from cla.db.datasets import start_attempt
+
+    with session_factory() as s:
+        orphan = start_attempt(s)
+    make(session_factory, lambda: b"").recover_stale_attempts()
+    a = attempt(session_factory, orphan)
+    assert a.ok is False and a.error == "Interrupted (app restarted)"
+    assert a.finished_at is not None
