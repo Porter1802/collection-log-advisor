@@ -282,3 +282,26 @@ def test_404_leaves_no_profile(client):
     assert client.put("/api/rsn/Ghost%20Guy/overrides/999999").status_code == 404
     assert client.put("/api/rsn/Ghost%20Guy/rates/Nope", json={"cph": 1}).status_code == 404
     assert client.get("/api/rsns").json() == []
+
+
+def test_failure_after_begin_releases_key(tmp_path, sync_sfs, monkeypatch):
+    s = make_settings(tmp_path, FIX / "mini_sheet.xlsx")
+    sync = make_sync(s, sync_sfs)
+    boom = {"n": 0}
+    real = sync.status
+
+    def flaky(key):
+        boom["n"] += 1
+        if boom["n"] == 1:
+            raise RuntimeError("boom")
+        return real(key)
+
+    monkeypatch.setattr(sync, "status", flaky)
+    app = create_app(s, start_scheduler=False, sync_service=sync)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        wait_active(c)
+        assert c.get("/api/rsn/Test%20Player").status_code == 500
+        assert "test player" not in sync._in_flight
+        boom["n"] = 0
+        assert c.post("/api/rsn/Test%20Player/sync").status_code == 500
+        assert "test player" not in sync._in_flight

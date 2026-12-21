@@ -72,6 +72,11 @@ class SyncService:
             self._in_flight.add(key)
             return True
 
+    def release(self, key: str) -> None:
+        """Drop the in-flight mark of a `begin` whose `run` will never happen."""
+        with self._lock:
+            self._in_flight.discard(key)
+
     def run(self, key: str) -> None:
         try:
             self._sync(key)

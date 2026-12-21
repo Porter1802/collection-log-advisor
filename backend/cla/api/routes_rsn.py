@@ -52,15 +52,19 @@ def get_profile(rsn: str, s: SessionDep, sync: SyncDep, tasks: BackgroundTasks) 
     key = p.rsn_key
     started = sync.needs_sync(key) and sync.begin(key)
     try:
-        return ProfileOut(
+        out = ProfileOut(
             rsn_key=key,
             display_name=p.display_name,
             is_ironman=p.is_ironman,
             sync=SyncStatusOut.model_validate(sync.status(key)),
         )
-    finally:
-        if started:  # always schedule, so the in-flight key is released by run()
-            tasks.add_task(sync.run, key)
+    except BaseException:
+        if started:  # a failed response drops background tasks; free the key ourselves
+            sync.release(key)
+        raise
+    if started:
+        tasks.add_task(sync.run, key)
+    return out
 
 
 @router.post("/rsn/{rsn}/sync", status_code=202)
@@ -68,9 +72,12 @@ def sync_now(rsn: str, s: SessionDep, sync: SyncDep, tasks: BackgroundTasks):
     key = touch_profile(s, rsn).rsn_key
     if sync.begin(key):
         try:
-            return {"sync": SyncStatusOut.model_validate(sync.status(key))}
-        finally:
-            tasks.add_task(sync.run, key)
+            out = {"sync": SyncStatusOut.model_validate(sync.status(key))}
+        except BaseException:
+            sync.release(key)
+            raise
+        tasks.add_task(sync.run, key)
+        return out
     body = {
         "detail": "Sync cooling down",
         "sync": SyncStatusOut.model_validate(sync.status(key)).model_dump(mode="json"),
