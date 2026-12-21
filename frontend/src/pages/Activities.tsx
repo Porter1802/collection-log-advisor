@@ -12,6 +12,7 @@ import { api, isNoDatasetError } from "../api/client";
 import { keys } from "../api/keys";
 import type { ActivityResult } from "../api/types";
 import { SyncBar } from "../components/SyncBar";
+import { NoDatasetNotice } from "../components/NoDatasetNotice";
 import { ActivityDrawer } from "../components/ActivityDrawer";
 import { formatHours } from "../lib/format";
 import { cycleTag, matchesTags, type TagState } from "../lib/tagFilter";
@@ -134,10 +135,7 @@ export default function Activities() {
     return (
       <section>
         {!browse && <SyncBar rsn={rsn} />}
-        <p className="empty">
-          No sheet data has been loaded yet, so activities cannot be calculated. The first import
-          may still be running, or Google could not be reached. Check back shortly.
-        </p>
+        <NoDatasetNotice />
       </section>
     );
   }
