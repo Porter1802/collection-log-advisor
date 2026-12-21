@@ -8,13 +8,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
-from cla.api import routes_dataset, routes_rsn
+from cla.api import routes_dataset, routes_play, routes_rsn
 from cla.api.deps import DatasetCache, NoDatasetError
 from cla.api.schemas import AttemptOut
 from cla.config import Settings, get_settings
 from cla.db import datasets as db_datasets
 from cla.db.session import make_session_factory, run_migrations
 from cla.importer.service import ImportService
+from cla.reference import ReferenceService
 from cla.temple.service import SyncService
 
 log = logging.getLogger(__name__)
@@ -30,13 +31,15 @@ def create_app(
     start_scheduler: bool = True,
     import_service: ImportService | None = None,
     sync_service: SyncService | None = None,
+    reference_service: ReferenceService | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         Path(settings.database_path).parent.mkdir(parents=True, exist_ok=True)
         run_migrations(settings.database_path)
         sf = make_session_factory(settings.database_path)
-        cache = DatasetCache(sf)
+        ref = reference_service or ReferenceService(sf, settings)
+        cache = DatasetCache(sf, ref)
         imp = import_service or ImportService(sf, settings, on_change=cache.invalidate)
         sync = sync_service or SyncService(sf, settings)
         app.state.settings = settings
@@ -44,6 +47,7 @@ def create_app(
         app.state.cache = cache
         app.state.import_service = imp
         app.state.sync_service = sync
+        app.state.reference = ref
 
         imp.recover_stale_attempts()
         if cache.get() is None:
@@ -54,10 +58,15 @@ def create_app(
             scheduler.add_job(
                 imp.refresh_async, CronTrigger.from_crontab(settings.sheet_refresh_cron, timezone="UTC")
             )
+            # wiki data once a day, half an hour after the sheet's default time; prices every 6 hours
+            scheduler.add_job(ref.refresh, CronTrigger(hour=4, minute=30, timezone="UTC"))
+            scheduler.add_job(ref.refresh_prices, "interval", hours=6)
             scheduler.start()
+            ref.refresh_async()
         try:
             yield
         finally:
+            ref.close()
             if scheduler is not None:
                 scheduler.shutdown(wait=False)
             sf.kw["bind"].dispose()
@@ -97,6 +106,8 @@ def create_app(
     app.include_router(routes_dataset.router)
     app.include_router(routes_rsn.router)
     app.include_router(routes_rsn.rsn_router)
+    app.include_router(routes_play.router)
+    app.include_router(routes_play.rsn_router)
 
     static = Path(settings.static_dir)
     if static.is_dir():

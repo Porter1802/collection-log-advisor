@@ -1,10 +1,3 @@
-export function barColour(pct: number): string {
-  if (pct >= 1) return "#00c600";
-  if (pct >= 0.75) return "#ffed00";
-  if (pct >= 0.25) return "#f88600";
-  return "#e40303";
-}
-
 export interface Bar {
   label: string;
   completed: number;
@@ -13,25 +6,24 @@ export interface Bar {
 
 export function DifficultyBars({ title, bars }: { title: string; bars: Bar[] }) {
   return (
-    <div className="bars">
-      <h3>{title}</h3>
+    <section className="panel bars">
+      <h2>{title}</h2>
       {bars.map((b) => {
-        const pct = b.count === 0 ? 0 : b.completed / b.count;
+        const pct = b.count === 0 ? 0 : (b.completed / b.count) * 100;
+        const full = b.count > 0 && b.completed >= b.count;
         return (
-          <div className="bar-row" key={b.label}>
+          <div className="bar-row" key={b.label} title={`${b.count - b.completed} left`}>
             <span className="bar-label">{b.label}</span>
-            <div className="bar-track">
-              <div
-                className="bar-fill"
-                style={{ width: `${pct * 100}%`, background: barColour(pct) }}
-              />
-              <span className="bar-text">
-                {b.completed}/{b.count}
-              </span>
-            </div>
+            <span className="meter-track">
+              <span className={full ? "meter-fill full" : "meter-fill"} style={{ width: `${pct}%` }} />
+            </span>
+            <span className="bar-text">
+              {b.completed}/{b.count}
+              {full && " ✓"}
+            </span>
           </div>
         );
       })}
-    </div>
+    </section>
   );
 }

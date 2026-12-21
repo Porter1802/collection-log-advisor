@@ -1,0 +1,605 @@
+{
+ "Killing abyssal sire (on task)": {
+  "skills": {
+   "Slayer": 85
+  }
+ },
+ "Killing alchemical hydra (on task)": {
+  "skills": {
+   "Slayer": 95
+  }
+ },
+ "Killing amoxliatl": {
+  "quests": [
+   "The Heart of Darkness"
+  ]
+ },
+ "Killing araxxor (on task)": {
+  "skills": {
+   "Slayer": 92
+  }
+ },
+ "Killing cerberus (on task)": {
+  "skills": {
+   "Slayer": 91
+  }
+ },
+ "Killing duke sucellus": {
+  "quests": [
+   "Desert Treasure II - The Fallen Empire"
+  ]
+ },
+ "Opening reward chest (gauntlet)": {
+  "quests": [
+   "Song of the Elves"
+  ]
+ },
+ "Opening reward chest (corrupted gauntlet)": {
+  "quests": [
+   "Song of the Elves"
+  ]
+ },
+ "Killing grotesque guardians (on task)": {
+  "skills": {
+   "Slayer": 75
+  }
+ },
+ "Harvesting hespori": {
+  "skills": {
+   "Farming": 65
+  }
+ },
+ "Killing the hueycoatl (1+2)": {
+  "quests": [
+   "Children of the Sun"
+  ]
+ },
+ "Killing kraken (on task)": {
+  "skills": {
+   "Slayer": 87
+  }
+ },
+ "Killing the leviathan": {
+  "quests": [
+   "Desert Treasure II - The Fallen Empire"
+  ]
+ },
+ "Killing eclipse moon (moons of peril)": {
+  "quests": [
+   "Perilous Moons"
+  ]
+ },
+ "Killing blue moon (moons of peril)": {
+  "quests": [
+   "Perilous Moons"
+  ]
+ },
+ "Killing blood moon (moons of peril)": {
+  "quests": [
+   "Perilous Moons"
+  ]
+ },
+ "Killing phantom muspah": {
+  "quests": [
+   "Secrets of the North"
+  ]
+ },
+ "Killing shellbane gryphon (on task)": {
+  "skills": {
+   "Slayer": 51
+  }
+ },
+ "Fishing from the reward pool (tempoross)": {
+  "skills": {
+   "Fishing": 35
+  }
+ },
+ "Killing thermonuclear smoke devil (on task)": {
+  "skills": {
+   "Slayer": 93
+  }
+ },
+ "Killing vardorvis": {
+  "quests": [
+   "Desert Treasure II - The Fallen Empire"
+  ]
+ },
+ "Killing vorkath": {
+  "quests": [
+   "Dragon Slayer II"
+  ]
+ },
+ "Killing the whisperer": {
+  "quests": [
+   "Desert Treasure II - The Fallen Empire"
+  ]
+ },
+ "Searching the reward cart (wintertodt)": {
+  "skills": {
+   "Firemaking": 50
+  }
+ },
+ "Defeating yama (duo)": {
+  "quests": [
+   "A Kingdom Divided"
+  ]
+ },
+ "Killing zalcano (1-down teams)": {
+  "quests": [
+   "Song of the Elves"
+  ]
+ },
+ "Killing zulrah": {
+  "quests": [
+   "Regicide"
+  ]
+ },
+ "Tombs of amascut reward chests (150)": {
+  "quests": [
+   "Beneath Cursed Sands"
+  ]
+ },
+ "Tombs of amascut reward chests (300)": {
+  "quests": [
+   "Beneath Cursed Sands"
+  ]
+ },
+ "Tombs of amascut reward chests (500)": {
+  "quests": [
+   "Beneath Cursed Sands"
+  ]
+ },
+ "Completing tombs of amascut challenges": {
+  "quests": [
+   "Beneath Cursed Sands"
+  ]
+ },
+ "Completing rounds of fishing trawler": {
+  "skills": {
+   "Fishing": 15
+  }
+ },
+ "Earning giants' foundry reputation": {
+  "skills": {
+   "Smithing": 15
+  },
+  "quests": [
+   "Sleeping Giants"
+  ]
+ },
+ "Pulling from the reward guardian (guardians of the rift)": {
+  "skills": {
+   "Runecraft": 27
+  },
+  "quests": [
+   "Temple of the Eye"
+  ]
+ },
+ "Looting hallowed marks (hallowed sepulchre)": {
+  "skills": {
+   "Agility": 52
+  },
+  "quests": [
+   "Sins of the Father"
+  ]
+ },
+ "Looting the grand hallowed coffin (hallowed sepulchre)": {
+  "skills": {
+   "Agility": 87
+  },
+  "quests": [
+   "Sins of the Father"
+  ]
+ },
+ "Collecting resin (mastering mixology)": {
+  "skills": {
+   "Herblore": 60
+  },
+  "quests": [
+   "Children of the Sun"
+  ]
+ },
+ "Stealing from the rogues' den maze": {
+  "skills": {
+   "Agility": 50,
+   "Thieving": 50
+  }
+ },
+ "Earning tithe farm reward points": {
+  "skills": {
+   "Farming": 34
+  }
+ },
+ "Rummaging vale offerings (vale totems)": {
+  "skills": {
+   "Fletching": 20
+  },
+  "quests": [
+   "Children of the Sun",
+   "Vale Totems"
+  ]
+ },
+ "Earning volcanic mine reward points": {
+  "skills": {
+   "Mining": 50
+  },
+  "quests": [
+   "Bone Voyage"
+  ]
+ },
+ "Collecting pearls while aerial fishing": {
+  "skills": {
+   "Fishing": 43,
+   "Hunter": 35
+  }
+ },
+ "Killing chompies": {
+  "quests": [
+   "Big Chompy Bird Hunting"
+  ]
+ },
+ "Collecting termites (colossal wyrm agility)": {
+  "skills": {
+   "Agility": 50
+  },
+  "quests": [
+   "Children of the Sun"
+  ]
+ },
+ "Spending 100 numulite at the fossil island notes chest": {
+  "quests": [
+   "Bone Voyage"
+  ]
+ },
+ "Opening hunters' loot sacks (hunters' rumours)": {
+  "skills": {
+   "Hunter": 46
+  },
+  "quests": [
+   "Children of the Sun"
+  ]
+ },
+ "Running laps of monkey agility": {
+  "skills": {
+   "Agility": 48
+  },
+  "quests": [
+   "Monkey Madness I"
+  ]
+ },
+ "Collecting gold nuggets at the motherlode mine": {
+  "skills": {
+   "Mining": 30
+  }
+ },
+ "Mining stardust from shooting stars": {
+  "skills": {
+   "Mining": 10
+  }
+ },
+ "Mining (gemstone rocks)": {
+  "skills": {
+   "Mining": 40
+  }
+ },
+ "Hunting chinchompas (black chinchompas)": {
+  "skills": {
+   "Hunter": 73
+  },
+  "quests": [
+   "Eagles' Peak"
+  ]
+ },
+ "Agility (penguin course)": {
+  "skills": {
+   "Agility": 30
+  },
+  "quests": [
+   "Cold War"
+  ]
+ },
+ "Thieving (seed stalls)": {
+  "skills": {
+   "Thieving": 27
+  }
+ },
+ "Killing crawling hands": {
+  "skills": {
+   "Slayer": 5
+  }
+ },
+ "Killing cockatrice": {
+  "skills": {
+   "Slayer": 25
+  }
+ },
+ "Killing basilisks": {
+  "skills": {
+   "Slayer": 40
+  }
+ },
+ "Killing basilisk knights (on task)": {
+  "skills": {
+   "Slayer": 60
+  },
+  "quests": [
+   "The Fremennik Exiles"
+  ]
+ },
+ "Killing kurask": {
+  "skills": {
+   "Slayer": 70
+  }
+ },
+ "Killing abyssal demons (on task)": {
+  "skills": {
+   "Slayer": 85
+  }
+ },
+ "Killing dust devils (on task)": {
+  "skills": {
+   "Slayer": 65
+  }
+ },
+ "Killing gargoyles": {
+  "skills": {
+   "Slayer": 75
+  }
+ },
+ "Killing mogres": {
+  "skills": {
+   "Slayer": 32
+  }
+ },
+ "Killing brine rats": {
+  "skills": {
+   "Slayer": 47
+  }
+ },
+ "Killing turoth": {
+  "skills": {
+   "Slayer": 55
+  }
+ },
+ "Killing cave horrors": {
+  "skills": {
+   "Slayer": 58
+  }
+ },
+ "Killing fossil island wyverns": {
+  "skills": {
+   "Slayer": 66
+  },
+  "quests": [
+   "Bone Voyage"
+  ]
+ },
+ "Killing ancient wyverns": {
+  "skills": {
+   "Slayer": 82
+  }
+ },
+ "Killing skeletal wyverns": {
+  "skills": {
+   "Slayer": 72
+  }
+ },
+ "Killing terror dogs": {
+  "skills": {
+   "Slayer": 40
+  }
+ },
+ "Killing cave crawlers": {
+  "skills": {
+   "Slayer": 10
+  }
+ },
+ "Killing cave slimes": {
+  "skills": {
+   "Slayer": 17
+  }
+ },
+ "Killing pyrefiends": {
+  "skills": {
+   "Slayer": 30
+  }
+ },
+ "Killing harpie bug swarms": {
+  "skills": {
+   "Slayer": 33
+  }
+ },
+ "Killing bloodvelds": {
+  "skills": {
+   "Slayer": 50
+  }
+ },
+ "Killing warped jellies": {
+  "skills": {
+   "Slayer": 52
+  }
+ },
+ "Killing greater nechryael (on task)": {
+  "skills": {
+   "Slayer": 80
+  }
+ },
+ "Killing spiritual mages (non-zaros)": {
+  "skills": {
+   "Slayer": 83
+  }
+ },
+ "Killing spiritual mages (zaros)": {
+  "skills": {
+   "Slayer": 83
+  }
+ },
+ "Killing cave kraken (non-boss, on task)": {
+  "skills": {
+   "Slayer": 87
+  }
+ },
+ "Killing dark beasts": {
+  "skills": {
+   "Slayer": 90
+  }
+ },
+ "Killing smoke devils (on task)": {
+  "skills": {
+   "Slayer": 93
+  }
+ },
+ "Killing wyrms (on task)": {
+  "skills": {
+   "Slayer": 62
+  }
+ },
+ "Killing drakes (on task)": {
+  "skills": {
+   "Slayer": 84
+  }
+ },
+ "Killing sulphur lizards": {
+  "skills": {
+   "Slayer": 44
+  }
+ },
+ "Killing infernal mages": {
+  "skills": {
+   "Slayer": 45
+  }
+ },
+ "Killing banshees": {
+  "skills": {
+   "Slayer": 15
+  }
+ },
+ "Killing aberrant spectres": {
+  "skills": {
+   "Slayer": 60
+  }
+ },
+ "Killing aquanites (on task)": {
+  "skills": {
+   "Slayer": 78
+  }
+ },
+ "Pickpocketing from darkmeyer vyres": {
+  "skills": {
+   "Thieving": 82
+  },
+  "quests": [
+   "Sins of the Father"
+  ]
+ },
+ "Killing vyrewatch sentinels": {
+  "quests": [
+   "Sins of the Father"
+  ]
+ },
+ "Killing venators (on task)": {
+  "skills": {
+   "Slayer": 74
+  }
+ },
+ "Killing warped terrorbirds": {
+  "skills": {
+   "Slayer": 56
+  }
+ },
+ "Killing sulphur naguas": {
+  "skills": {
+   "Slayer": 48
+  }
+ },
+ "Killing araxytes (level 146, on task)": {
+  "skills": {
+   "Slayer": 92
+  }
+ },
+ "Killing earthen naguas": {
+  "skills": {
+   "Slayer": 48
+  }
+ },
+ "Killing elder custodian stalkers": {
+  "skills": {
+   "Slayer": 76
+  }
+ },
+ "Killing gryphons (on task)": {
+  "skills": {
+   "Slayer": 51
+  }
+ },
+ "Killing killerwatts": {
+  "skills": {
+   "Slayer": 37
+  }
+ },
+ "Killing molanisks": {
+  "skills": {
+   "Slayer": 39
+  }
+ },
+ "Plucking herbiboar": {
+  "skills": {
+   "Hunter": 80,
+   "Herblore": 31
+  },
+  "quests": [
+   "Bone Voyage"
+  ]
+ },
+ "Fishing shark": {
+  "skills": {
+   "Fishing": 76
+  }
+ },
+ "Fishing bass": {
+  "skills": {
+   "Fishing": 46
+  }
+ },
+ "Killing rune dragons": {
+  "quests": [
+   "Dragon Slayer II"
+  ]
+ },
+ "Collecting unidentified minerals at the mining guild": {
+  "skills": {
+   "Mining": 60
+  }
+ },
+ "Looting crystal implings": {
+  "skills": {
+   "Hunter": 80
+  },
+  "quests": [
+   "Song of the Elves"
+  ]
+ },
+ "Killing the prifddinas rabbit": {
+  "quests": [
+   "Song of the Elves"
+  ]
+ },
+ "Pickpocketing from prifddinas elves": {
+  "skills": {
+   "Thieving": 85
+  },
+  "quests": [
+   "Song of the Elves"
+  ]
+ },
+ "Killing elves (prifddinas)": {
+  "quests": [
+   "Song of the Elves"
+  ]
+ },
+ "Collecting mermaid tears (fossil island underwater)": {
+  "quests": [
+   "Bone Voyage"
+  ]
+ }
+}

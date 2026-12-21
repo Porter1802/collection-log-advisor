@@ -66,6 +66,10 @@ export interface ActivityResult {
   /** Fraction 0..1 (not a percentage); render with formatPct. */
   pct_complete: number;
   tags: string[];
+  hidden: boolean;
+  goal: boolean;
+  /** Why this player can't do it yet, e.g. "Slayer 85 (you have 71)". Empty = no known reason. */
+  blocked: string[];
 }
 
 export interface ItemDetail {
@@ -76,6 +80,11 @@ export interface ItemDetail {
   difficulty: number;
   state: "completed" | "active" | "locked";
   requires_previous: boolean;
+  done_towards: number;
+  done_is_manual: boolean;
+  completion_pct: number | null;
+  price: number | null;
+  goal: boolean;
 }
 
 export interface ActivityDetail {
@@ -109,6 +118,21 @@ export interface SlotRow {
   source: "temple" | "override" | null;
   overridden: boolean;
   activity_count: number;
+  /** Expected hours by the best route; null if owned or no known rate. */
+  hours: number | null;
+  /** Outstanding slots only, best route first. */
+  activities: string[];
+  /** An earlier tier has to come first (its time is included in `hours`). */
+  locked: boolean;
+  /** Collection log sections, from the wiki. */
+  tabs: string[];
+  /** % of WikiSync players who have it; null = the wiki has no figure. */
+  completion_pct: number | null;
+  price: number | null;
+  goal: boolean;
+  /** Every route is hidden or needs something this player doesn't have. */
+  blocked: boolean;
+  obtained_at: string | null;
 }
 
 export interface RateOverrideIn {
@@ -137,4 +161,82 @@ export interface NoDatasetBody {
 export interface CooldownBody {
   detail: string;
   sync: SyncStatus;
+}
+
+export interface Pick {
+  kind: "quick" | "catchup" | "rare" | "goal";
+  activity: string;
+  item_id: number;
+  item_name: string;
+  hours: number;
+  chance: number;
+  share: number;
+  any_slot: boolean;
+  completion_pct: number | null;
+  slots_left: number;
+  /** The sheet's own note on the activity, or "". */
+  note: string;
+  expected: number;
+}
+
+export interface Picks {
+  hours: number;
+  has_completion: boolean;
+  quick: Pick[];
+  catchup: Pick[];
+  rare: Pick[];
+  goals: Pick[];
+}
+
+export interface Hidden {
+  hidden: string[];
+  blocked: Record<string, string[]>;
+}
+
+export interface Quests {
+  quests: string[];
+  missing: string[];
+}
+
+export interface Drop {
+  item_id: number;
+  name: string;
+  at: string;
+  completion_pct: number | null;
+}
+
+export interface Drops {
+  tracked_since: string | null;
+  week: number;
+  month: number;
+  year: number;
+  months: { month: string; count: number }[];
+  recent: Drop[];
+}
+
+export interface CompareSlot {
+  item_id: number;
+  name: string;
+  hours: number | null;
+  activity: string | null;
+  completion_pct: number | null;
+}
+
+export interface Compare {
+  me: string;
+  them: string;
+  my_total: number;
+  their_total: number;
+  both: number;
+  total: number;
+  only_them: CompareSlot[];
+  only_me: CompareSlot[];
+}
+
+export interface ReferenceStatus {
+  completion_count: number;
+  completion_updated_at: string | null;
+  wiki_fetched_at: string | null;
+  prices_fetched_at: string | null;
+  errors: Record<string, string>;
 }

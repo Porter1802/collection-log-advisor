@@ -134,6 +134,21 @@ class PlayerLog(Base):
     fetched_at: Mapped[datetime] = mapped_column(UTCDateTime)
     total_finished: Mapped[int] = mapped_column(Integer)
     items: Mapped[dict] = mapped_column(JSON)
+    # {item id: unix seconds}; null for logs cached before dates were stored
+    dates: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class PlayerStats(Base):
+    """Skill levels and boss/clue counts from Temple's hiscores mirror."""
+
+    __tablename__ = "player_stats"
+
+    rsn_key: Mapped[str] = mapped_column(
+        ForeignKey("profile.rsn_key", ondelete="CASCADE"), primary_key=True
+    )
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    levels: Mapped[dict] = mapped_column(JSON)
+    kc: Mapped[dict] = mapped_column(JSON)
 
 
 class ItemOverride(Base):
@@ -154,3 +169,61 @@ class RateOverride(Base):
     activity_name: Mapped[str] = mapped_column(String, primary_key=True)
     cph: Mapped[float | None] = mapped_column(Float, nullable=True)
     extra_hours: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class Goal(Base):
+    """A pinned slot (ref = item id) or activity (ref = activity name)."""
+
+    __tablename__ = "goal"
+
+    rsn_key: Mapped[str] = mapped_column(
+        ForeignKey("profile.rsn_key", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+    ref: Mapped[str] = mapped_column(String, primary_key=True)
+
+
+class HiddenActivity(Base):
+    """An activity the player said "not interested" to."""
+
+    __tablename__ = "hidden_activity"
+
+    rsn_key: Mapped[str] = mapped_column(
+        ForeignKey("profile.rsn_key", ondelete="CASCADE"), primary_key=True
+    )
+    activity_name: Mapped[str] = mapped_column(String, primary_key=True)
+
+
+class MissingQuest(Base):
+    """A quest the player has not done. Quests count as done unless listed here."""
+
+    __tablename__ = "missing_quest"
+
+    rsn_key: Mapped[str] = mapped_column(
+        ForeignKey("profile.rsn_key", ondelete="CASCADE"), primary_key=True
+    )
+    quest: Mapped[str] = mapped_column(String, primary_key=True)
+
+
+class ItemProgress(Base):
+    """Completions already done towards a fixed-count slot."""
+
+    __tablename__ = "item_progress"
+
+    rsn_key: Mapped[str] = mapped_column(
+        ForeignKey("profile.rsn_key", ondelete="CASCADE"), primary_key=True
+    )
+    activity_name: Mapped[str] = mapped_column(String, primary_key=True)
+    item_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    done: Mapped[float] = mapped_column(Float)
+
+
+class ReferenceBlob(Base):
+    """Last good copy of an outside data source ("wiki", "prices")."""
+
+    __tablename__ = "reference_blob"
+
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON)
+    source_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime)

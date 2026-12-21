@@ -1,3 +1,4 @@
+import dataclasses
 import threading
 from collections.abc import Iterator
 from typing import Annotated
@@ -10,6 +11,7 @@ from cla.db import datasets as db_datasets
 from cla.db import models, profiles
 from cla.engine.model import Dataset
 from cla.importer.service import ImportService
+from cla.reference import ReferenceService
 from cla.rsn import RSN_RULE, RSN_VALID, normalize_rsn
 from cla.temple.service import SyncService
 
@@ -21,10 +23,11 @@ class NoDatasetError(Exception):
 class DatasetCache:
     """Holds the active dataset in memory; reloads when the active id changes."""
 
-    def __init__(self, session_factory) -> None:
+    def __init__(self, session_factory, reference: ReferenceService | None = None) -> None:
         self._sf = session_factory
+        self._ref = reference
         self._lock = threading.Lock()
-        self._loaded: tuple[int, str] | None = None
+        self._loaded: tuple[int, str, int] | None = None
         self._ds: Dataset | None = None
 
     def invalidate(self) -> None:
@@ -39,9 +42,22 @@ class DatasetCache:
                 if active is None:
                     self._loaded = self._ds = None
                     return None
-                if self._ds is None or self._loaded != active:
-                    self._ds = db_datasets.load_dataset(s, active[0])
-                    self._loaded = active
+                ref = self._ref.data if self._ref is not None else None
+                want = (*active, ref.version if ref else 0)
+                if self._ds is None or self._loaded != want:
+                    ds = db_datasets.load_dataset(s, active[0])
+                    if ref and ref.names:
+                        # The sheet has some names on the wrong item id (e.g. bronze trimmed
+                        # pieces); the wiki's are keyed by the game's own ids.
+                        ds = dataclasses.replace(
+                            ds,
+                            slots={
+                                i: dataclasses.replace(sl, name=ref.names.get(i, sl.name))
+                                for i, sl in ds.slots.items()
+                            },
+                        )
+                    self._ds = ds
+                    self._loaded = want
                 return self._ds
 
 
@@ -68,11 +84,16 @@ def get_sync_service(request: Request) -> SyncService:
     return request.app.state.sync_service
 
 
+def get_reference(request: Request) -> ReferenceService:
+    return request.app.state.reference
+
+
 SessionDep = Annotated[Session, Depends(get_session)]
 DatasetDep = Annotated[Dataset, Depends(get_dataset)]
 DatasetOptDep = Annotated[Dataset | None, Depends(get_dataset_opt)]
 ImportDep = Annotated[ImportService, Depends(get_import_service)]
 SyncDep = Annotated[SyncService, Depends(get_sync_service)]
+RefDep = Annotated[ReferenceService, Depends(get_reference)]
 
 
 def rsn_key(rsn: str) -> str:

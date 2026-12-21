@@ -26,10 +26,6 @@ export function SyncBar({ rsn }: { rsn: string }) {
     mutationFn: () => api.syncNow(rsn),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.profile(rsn) }),
   });
-  const setIronman = useMutation({
-    mutationFn: (v: boolean) => api.setSettings(rsn, v),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.rsnComputed(rsn) }),
-  });
 
   if (profile.isError) {
     return <div className="syncbar warn">Could not load profile: {profile.error.message}</div>;
@@ -44,12 +40,12 @@ export function SyncBar({ rsn }: { rsn: string }) {
   if (s.state === "fresh") text = `Synced ${relativeTime(s.synced_at)}`;
   else if (s.state === "fallback") {
     warn = true;
-    text = `Showing log from ${relativeTime(s.synced_at)} — Temple unavailable: ${s.error ?? "unknown error"}`;
+    text = `Showing the log from ${relativeTime(s.synced_at)}. Temple is unavailable: ${s.error ?? "unknown error"}`;
   } else {
     warn = true;
     text = (
       <>
-        No log available — {s.error ?? (syncing ? "fetching from Temple" : "unknown error")}{" "}
+        No log yet: {s.error ?? (syncing ? "fetching from Temple" : "unknown error")}{" "}
         <a href={TEMPLE_HELP_URL} target="_blank" rel="noreferrer">
           How to set up Temple sync
         </a>
@@ -59,26 +55,15 @@ export function SyncBar({ rsn }: { rsn: string }) {
 
   return (
     <div className={`syncbar${warn ? " warn" : ""}`}>
+      <strong className="who">{p.display_name}</strong>
+      {p.is_ironman && <span className="tag">ironman</span>}
       <span className="sync-text">{text}</span>
       {syncing && <span className="muted">Syncing...</span>}
-      <button type="button" disabled={syncing || syncNow.isPending} onClick={() => syncNow.mutate()}>
+      <button type="button" className="ghost" disabled={syncing || syncNow.isPending} onClick={() => syncNow.mutate()}>
         Sync now
       </button>
       {cooling && <span className="muted">{syncNow.error?.message}</span>}
       {syncNow.isError && !cooling && <span className="error">{syncNow.error.message}</span>}
-      <label className="toggle">
-        <input
-          type="checkbox"
-          checked={p.is_ironman}
-          disabled={setIronman.isPending}
-          onChange={(e) => {
-            setIronman.mutate(e.target.checked, {
-              onSuccess: () => qc.invalidateQueries({ queryKey: keys.profile(rsn) }),
-            });
-          }}
-        />{" "}
-        Ironman
-      </label>
     </div>
   );
 }

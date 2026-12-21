@@ -1,6 +1,8 @@
 from collections import Counter
 
-from cla.engine.model import Dataset, DifficultyStat, SlotRow, Stats
+from collections.abc import Mapping
+
+from cla.engine.model import Dataset, DifficultyStat, SlotOption, SlotRow, Stats
 
 MAX_DIFFICULTY = 10
 
@@ -26,8 +28,12 @@ def compute_stats(ds: Dataset, completed: frozenset[int]) -> Stats:
 
 
 def slot_rows(
-    ds: Dataset, temple_items: frozenset[int], overrides: frozenset[int]
+    ds: Dataset,
+    temple_items: frozenset[int],
+    overrides: frozenset[int],
+    options: Mapping[int, list[SlotOption]] | None = None,
 ) -> list[SlotRow]:
+    options = options or {}
     mapped: dict[int, set[int]] = {}
     for r in ds.rows:
         mapped.setdefault(r.item_id, set()).add(r.activity_idx)
@@ -35,6 +41,7 @@ def slot_rows(
     for item_id, slot in ds.slots.items():
         in_temple = item_id in temple_items
         overridden = item_id in overrides
+        opts = options.get(item_id, [])
         out.append(
             SlotRow(
                 item_id=item_id,
@@ -44,6 +51,9 @@ def slot_rows(
                 source="temple" if in_temple else "override" if overridden else None,
                 overridden=overridden,
                 activity_count=len(mapped.get(item_id, ())),
+                hours=opts[0].hours if opts else None,
+                activities=tuple(dict.fromkeys(o.activity for o in opts)),
+                locked=opts[0].locked if opts else False,
             )
         )
     return out
