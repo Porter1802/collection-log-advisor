@@ -81,21 +81,27 @@ class _Tab:
         self.errors.append(f"{self.name} row {rownum}: {msg}")
 
     def data_rows(self, key: str, skip_subheader: bool = False) -> Iterator[tuple[int, tuple]]:
-        """Yield (sheet row number, row) until the first row with an empty key.
+        """Yield (sheet row number, row) for every non-blank row.
 
-        With skip_subheader, a single empty-key row directly under the header
-        is skipped (the slots tab has one).
+        Fully blank rows are skipped. A row with a blank key but other content
+        is reported (it would otherwise be silently dropped) and skipped. With
+        skip_subheader, such a row directly under the header is skipped
+        without error (the slots tab has one).
         """
+        label = HEADERS[self.name][key][0]
         for i, row in enumerate(self.rows[1:], start=2):
+            if all(_blank(c) for c in row):
+                continue
             if _blank(self.get(row, key)):
-                if skip_subheader and i == 2:
-                    continue
-                return
+                if not (skip_subheader and i == 2):
+                    self.err(i, f"{label} is blank")
+                continue
             yield i, row
 
 
 def _load_rows(wb: Any, tab: str) -> list[tuple]:
-    return [tuple(r) for r in wb[tab].iter_rows(values_only=True)]
+    actual = {_norm(n): n for n in wb.sheetnames}[_norm(tab)]
+    return [tuple(r) for r in wb[actual].iter_rows(values_only=True)]
 
 
 def _iso_date(v: Any) -> str | None:
@@ -115,8 +121,9 @@ def parse_workbook(data: bytes) -> Dataset:
         raise SheetFormatError([f"file is not a readable xlsx workbook: {exc}"]) from exc
 
     errors: list[str] = []
+    present = {_norm(n) for n in wb.sheetnames}
     for tab in REQUIRED_TABS:
-        if tab not in wb.sheetnames:
+        if _norm(tab) not in present:
             errors.append(f"missing tab '{tab}'")
     if errors:
         raise SheetFormatError(errors)
@@ -135,6 +142,7 @@ def parse_workbook(data: bytes) -> Dataset:
     amap = _Tab(TAB_MAP, _load_rows(wb, TAB_MAP), errors)
     slots_tab = _Tab(TAB_SLOTS, _load_rows(wb, TAB_SLOTS), errors)
     if not (details.ok and amap.ok and slots_tab.ok):
+        wb.close()
         raise SheetFormatError(errors)
 
     # Activity details
@@ -231,7 +239,10 @@ def parse_workbook(data: bytes) -> Dataset:
             amap.err(rn, f"Activity index {amap.get(row, 'activity_idx')!r} is not a positive integer")
             bad = True
         item = _pos_int(amap.get(row, "item_id"))
-        if item is None:
+        if _blank(amap.get(row, "item_id")):
+            amap.err(rn, "Item ID is blank")
+            bad = True
+        elif item is None:
             amap.err(rn, f"Item ID {amap.get(row, 'item_id')!r} is not a positive integer")
             bad = True
         flags: dict[str, bool] = {}
@@ -271,6 +282,7 @@ def parse_workbook(data: bytes) -> Dataset:
             )
         )
 
+    wb.close()
     if errors:
         raise SheetFormatError(errors)
     return Dataset(

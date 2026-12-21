@@ -56,13 +56,71 @@ def _col(ws, header: str) -> int:
     raise KeyError(header)
 
 
+def _ws(wb, tab: str):
+    return wb[next(n for n in wb.sheetnames if n.strip().casefold() == tab.strip().casefold())]
+
+
 def drop_tab(tab: str) -> Mutation:
-    return _mutate(lambda wb: wb.remove(wb[tab]))
+    return _mutate(lambda wb: wb.remove(_ws(wb, tab)))
+
+
+def rename_tab(old: str, new: str) -> Mutation:
+    def fn(wb):
+        _ws(wb, old).title = new
+
+    return _mutate(fn)
+
+
+def delete_column(tab: str, header: str) -> Mutation:
+    def fn(wb):
+        ws = _ws(wb, tab)
+        ws.delete_cols(_col(ws, header))
+
+    return _mutate(fn)
+
+
+def clear_row(tab: str, row: int) -> Mutation:
+    def fn(wb):
+        ws = _ws(wb, tab)
+        for c in ws[row]:
+            c.value = None
+
+    return _mutate(fn)
+
+
+def append_blank_rows(tab: str, n: int = 3) -> Mutation:
+    """Add n physically present but empty rows below the data."""
+
+    def fn(wb):
+        ws = _ws(wb, tab)
+        last = ws.max_row
+        for r in range(last + 1, last + n + 1):
+            ws.cell(row=r, column=1).number_format = "0.00"  # keeps the row in the file
+
+    return _mutate(fn)
+
+
+def reverse_map_groups() -> Mutation:
+    """Physically reorder Activity map rows across activities (each activity's
+    internal order kept)."""
+
+    def fn(wb):
+        ws = _ws(wb, "Activity map")
+        rows = [[c.value for c in r] for r in ws.iter_rows(min_row=2)]
+        groups: dict = {}
+        for r in rows:
+            groups.setdefault(r[0], []).append(r)
+        ordered = [r for k in reversed(list(groups)) for r in groups[k]]
+        for i, vals in enumerate(ordered, start=2):
+            for j, v in enumerate(vals, start=1):
+                ws.cell(row=i, column=j).value = v
+
+    return _mutate(fn)
 
 
 def rename_header(tab: str, old: str, new: str) -> Mutation:
     def fn(wb):
-        ws = wb[tab]
+        ws = _ws(wb, tab)
         ws.cell(row=1, column=_col(ws, old)).value = new
 
     return _mutate(fn)
@@ -72,7 +130,7 @@ def set_cell(tab: str, row: int, header: str, value) -> Mutation:
     """Set the cell at sheet row number `row` under column `header`."""
 
     def fn(wb):
-        ws = wb[tab]
+        ws = _ws(wb, tab)
         ws.cell(row=row, column=_col(ws, header)).value = value
 
     return _mutate(fn)
@@ -84,7 +142,8 @@ def set_cell(tab: str, row: int, header: str, value) -> Mutation:
 def assert_parity(data: bytes, ds: Dataset) -> int:
     """Compare the engine's sheet-method time with the sheet's own column O."""
     wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    rows = list(wb["List of activities"].iter_rows(values_only=True))
+    tabs = {n.strip().casefold(): n for n in wb.sheetnames}
+    rows = list(wb[tabs["list of activities"]].iter_rows(values_only=True))
     header = [str(c).strip().casefold() if c is not None else "" for c in rows[0]]
     i_idx = header.index("index")
     i_time = header.index("time to next log slot")

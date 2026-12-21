@@ -39,18 +39,23 @@ def validate_dataset(ds: Dataset, previous: DatasetCounts | None) -> list[str]:
 
 
 def content_hash(ds: Dataset) -> str:
+    # Independent of sheet row numbers and insertion order: seq becomes the
+    # rank within the activity, and collections are sorted.
+    rows = []
+    for idx in sorted({r.activity_idx for r in ds.rows}):
+        for rank, r in enumerate(ds.rows_for(idx)):
+            rows.append(
+                [r.activity_idx, rank, r.item_id, r.requires_previous, r.exact, r.independent, r.drop_rate]
+            )
     payload = {
         "version": ds.version,
         "date": ds.date,
         "activities": [
             [a.idx, a.name, a.cph_main, a.cph_iron, a.extra_hours, list(a.tags), a.notes, a.source]
-            for a in ds.activities
+            for a in sorted(ds.activities, key=lambda a: a.idx)
         ],
-        "rows": [
-            [r.activity_idx, r.seq, r.item_id, r.requires_previous, r.exact, r.independent, r.drop_rate]
-            for r in ds.rows
-        ],
-        "slots": [[s.item_id, s.name, s.difficulty] for s in ds.slots.values()],
+        "rows": rows,
+        "slots": [[s.item_id, s.name, s.difficulty] for s in sorted(ds.slots.values(), key=lambda s: s.item_id)],
     }
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
