@@ -1,0 +1,110 @@
+import threading
+
+import httpx
+from sqlalchemy import func, select
+
+from cla.config import Settings
+from cla.db import models
+from cla.db.datasets import active_dataset, latest_attempt
+from cla.importer.service import ImportService
+from conftest import rename_header
+
+
+def make(session_factory, fetch, on_change=lambda: None):
+    return ImportService(session_factory, Settings(database_path="x"), fetch, on_change)
+
+
+def attempt(session_factory, aid):
+    with session_factory() as s:
+        return s.get(models.ImportAttempt, aid)
+
+
+def count(session_factory):
+    with session_factory() as s:
+        return s.scalar(select(func.count()).select_from(models.Dataset))
+
+
+def test_first_refresh_activates(session_factory, mini_bytes):
+    svc = make(session_factory, lambda: mini_bytes)
+    a = attempt(session_factory, svc.refresh())
+    assert a.ok is True and a.dataset_id is not None
+    with session_factory() as s:
+        assert active_dataset(s)[0] == a.dataset_id
+
+
+def test_same_bytes_no_new_dataset(session_factory, mini_bytes):
+    calls = []
+    svc = make(session_factory, lambda: mini_bytes, lambda: calls.append(1))
+    first = attempt(session_factory, svc.refresh())
+    second = attempt(session_factory, svc.refresh())
+    assert second.ok and second.dataset_id == first.dataset_id
+    assert count(session_factory) == 1
+    assert len(calls) == 1
+
+
+def test_format_error_keeps_active(session_factory, mini_bytes):
+    svc = make(session_factory, lambda: mini_bytes)
+    first = attempt(session_factory, svc.refresh())
+    bad = rename_header("Activity details", "Completions/hr (main)", "Zzz")(mini_bytes)
+    svc2 = make(session_factory, lambda: bad)
+    a = attempt(session_factory, svc2.refresh())
+    assert a.ok is False and "Completions/hr (main)" in a.error
+    with session_factory() as s:
+        assert active_dataset(s)[0] == first.dataset_id
+        assert latest_attempt(s).id == a.id
+
+
+def test_download_failure(session_factory):
+    def boom():
+        raise httpx.ConnectError("no route")
+
+    a = attempt(session_factory, make(session_factory, boom).refresh())
+    assert a.ok is False and a.error.startswith("Download failed:")
+    assert "no route" in a.error
+
+
+def test_other_exception(session_factory):
+    def boom():
+        return b"not a zip"
+
+    a = attempt(session_factory, make(session_factory, boom).refresh())
+    assert a.ok is False and a.error  # parse or generic failure, never raises
+
+
+def test_unexpected_exception_text(session_factory, mini_bytes, monkeypatch):
+    import cla.importer.service as svc_mod
+
+    def boom(*a, **k):
+        raise RuntimeError("kaput")
+
+    monkeypatch.setattr(svc_mod, "parse_workbook", boom)
+    a = attempt(session_factory, make(session_factory, lambda: mini_bytes).refresh())
+    assert a.error == "Import failed: RuntimeError: kaput"
+
+
+def test_validation_failure(session_factory, mini_bytes, monkeypatch):
+    import cla.importer.service as svc_mod
+
+    monkeypatch.setattr(svc_mod, "validate_dataset", lambda ds, prev: ["a bad", "b bad"])
+    a = attempt(session_factory, make(session_factory, lambda: mini_bytes).refresh())
+    assert a.ok is False and a.error == "a bad; b bad"
+
+
+def test_refresh_async_returns_running_attempt(session_factory, mini_bytes):
+    gate = threading.Event()
+    started = threading.Event()
+
+    def slow():
+        started.set()
+        gate.wait(5)
+        return mini_bytes
+
+    svc = make(session_factory, slow)
+    first = svc.refresh_async()
+    assert started.wait(5)
+    assert svc.running
+    assert svc.refresh_async() == first
+    gate.set()
+    svc._thread.join(5)
+    assert not svc.running
+    assert attempt(session_factory, first).ok is True

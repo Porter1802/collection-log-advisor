@@ -177,3 +177,16 @@ def assert_parity(data: bytes, ds: Dataset) -> int:
     assert not bad, f"{len(bad)} of {checked} mismatches:\n" + "\n".join(bad)
     assert checked == len(ds.activities)
     return checked
+
+
+# ---- database fixtures ----
+
+@pytest.fixture
+def session_factory(tmp_path):
+    from cla.db.session import make_session_factory, run_migrations
+
+    path = str(tmp_path / "test.db")
+    run_migrations(path)
+    sf = make_session_factory(path)
+    yield sf
+    sf.kw["bind"].dispose()
