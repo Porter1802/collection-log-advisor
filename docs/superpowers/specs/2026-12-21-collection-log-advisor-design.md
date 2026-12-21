@@ -153,7 +153,7 @@ Tabs and columns are located by **name**. Header matching is case-insensitive an
 1. All three data tabs exist, and every required header is found.
 2. Types:
    - Item IDs and activity indexes are positive integers.
-   - Drop rate is a positive number.
+   - Drop rate is a number ≥ 0. The live sheet has exact rows with fractional K (0.2–0.9), and free tier rows with K = 0.
    - Flags are booleans.
    - Completions/hr is a non-negative number or blank. Blank means "no rate".
    - Extra hours is a non-negative number, with blank read as 0.
@@ -213,6 +213,7 @@ It returns plain data objects. It has no database or HTTP access, so it can be u
   - **exact:** needs a fixed K completions, on a shared track.
   - **E&I:** needs a fixed K completions, on its own track.
   - K is "Drop rate (attempts)". In a tier chain, K is the *extra* completions after the previous tier.
+  - **K = 0 rows** (free once active; e.g. Graceful pieces after the first) count as available immediately, whatever their flags. Both methods put them in the exact group with K = 0. For random rows the per-attempt probability is `min(1, 1/K)`.
 
 ### 7.2 Time to next slot: improved method (primary)
 - **Per-attempt chance of any new random slot:**
