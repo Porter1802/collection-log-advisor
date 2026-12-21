@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     temple_cache_minutes: int = Field(default=15, ge=0)
     temple_cooldown_seconds: int = Field(default=60, ge=10)
     refresh_min_interval_seconds: int = Field(default=300, ge=0)
+    refresh_retry_interval_seconds: int = Field(default=30, ge=0)
     max_concurrent_syncs: int = Field(default=4, ge=1)
     database_path: str = "/data/app.db"
     dataset_keep: int = Field(default=5, ge=1)

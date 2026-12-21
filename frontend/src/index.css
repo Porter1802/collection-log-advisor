@@ -67,3 +67,23 @@ table.slots tbody tr { cursor: default; }
   nav { margin-left: 0; flex-wrap: wrap; }
   .bars { min-width: 0; }
 }
+
+/* Scroll affordance: a fading edge shows on the side that has more content to scroll to. */
+.table-scroll {
+  background:
+    linear-gradient(to right, #14161a 30%, transparent) left center / 2rem 100% no-repeat local,
+    linear-gradient(to left, #14161a 30%, transparent) right center / 2rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(108, 178, 255, 0.55), transparent) left center / 0.7rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(108, 178, 255, 0.55), transparent) right center / 0.7rem 100% no-repeat scroll;
+}
+.drawer .table-scroll {
+  background:
+    linear-gradient(to right, #1d2026 30%, transparent) left center / 2rem 100% no-repeat local,
+    linear-gradient(to left, #1d2026 30%, transparent) right center / 2rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(108, 178, 255, 0.55), transparent) left center / 0.7rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(108, 178, 255, 0.55), transparent) right center / 0.7rem 100% no-repeat scroll;
+}
+@media (max-width: 800px) {
+  table.items { font-size: 0.78rem; }
+  table.items td, table.items th { padding: 0.15rem 0.2rem; }
+}

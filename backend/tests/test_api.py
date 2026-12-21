@@ -454,3 +454,36 @@ def test_pct_complete_is_a_fraction(client):
     for r in partial:
         assert r["pct_complete"] == pytest.approx(1 - r["slots_left"] / r["slots_total"])
         assert 0 < r["pct_complete"] < 1
+
+
+# ---- refresh interval depends on the last attempt's outcome ----
+
+
+def _age_last_attempt(c, seconds, ok):
+    from datetime import timedelta
+
+    with sf_of(c)() as s:
+        a = s.get(models.ImportAttempt,
+                  s.query(models.ImportAttempt).order_by(models.ImportAttempt.id.desc()).first().id)
+        a.started_at = models.utcnow() - timedelta(seconds=seconds)
+        a.ok = ok
+        s.commit()
+
+
+def test_refresh_after_failed_attempt_uses_30s(client):
+    _age_last_attempt(client, 31, False)
+    assert client.post("/api/dataset/refresh").status_code == 202
+    end = time.time() + 5
+    while client.get("/api/dataset").json()["refreshing"] and time.time() < end:
+        time.sleep(0.02)
+
+
+def test_refresh_after_failed_attempt_10s_is_429(client):
+    _age_last_attempt(client, 10, False)
+    assert client.post("/api/dataset/refresh").status_code == 429
+
+
+def test_refresh_after_success_60s_is_429(client):
+    _age_last_attempt(client, 60, True)
+    r = client.post("/api/dataset/refresh")
+    assert r.status_code == 429 and r.json()["detail"] == "Refresh cooling down"

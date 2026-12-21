@@ -35,7 +35,10 @@ def get_dataset_info(request: Request, s: SessionDep, imp: ImportDep) -> Dataset
 def refresh_dataset(request: Request, s: SessionDep, imp: ImportDep):
     if not imp.running:
         last = db_datasets.latest_attempt(s)
-        min_gap = timedelta(seconds=request.app.state.settings.refresh_min_interval_seconds)
+        cfg = request.app.state.settings
+        # a failed last attempt may be retried sooner, so first-run recovery isn't blocked
+        gap = cfg.refresh_retry_interval_seconds if last is not None and last.ok is False else cfg.refresh_min_interval_seconds
+        min_gap = timedelta(seconds=gap)
         if last is not None and utcnow() - last.started_at < min_gap:
             return JSONResponse(
                 {
