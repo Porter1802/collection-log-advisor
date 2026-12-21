@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     sheet_xlsx_path: str | None = None
     temple_base_url: str = "https://templeosrs.com"
     static_dir: str = "/app/static"
+    # Wiki percentages, item names, log tabs, prices and icons. Off = no requests to those sites.
+    reference_enabled: bool = True
+    wiki_api_url: str = "https://oldschool.runescape.wiki/api.php"
+    prices_url: str = "https://prices.runescape.wiki/api/v2/osrs/latest"
+    icon_url: str = "https://static.runelite.net/cache/item/icon/{item_id}.png"
 
 
 @lru_cache

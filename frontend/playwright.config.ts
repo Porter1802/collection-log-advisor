@@ -21,7 +21,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `python3 e2e/temple_stub.py ${templePort} ../backend/tests/fixtures/temple_ok.json`,
+      command: `${process.env.E2E_PYTHON ?? "python3"} e2e/temple_stub.py ${templePort} ../backend/tests/fixtures/temple_ok.json`,
       url: `http://127.0.0.1:${templePort}/`,
       reuseExistingServer: false,
     },
@@ -36,6 +36,7 @@ export default defineConfig({
         TEMPLE_BASE_URL: `http://127.0.0.1:${templePort}`,
         DATABASE_PATH: dbPath,
         STATIC_DIR: distDir,
+        REFERENCE_ENABLED: "false",
       },
     },
   ],

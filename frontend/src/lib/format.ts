@@ -24,8 +24,12 @@ export function formatPct(fraction: number): string {
   return `${(fraction * 100).toFixed(1)}%`;
 }
 
-/** Per-item chance for the drawer: 1/K for random categories, K (kills/completions) for exact ones. */
+/** Needs a set amount (kills, points, laps) instead of a lucky roll. */
+export function isFixed(category: Category, k: number): boolean {
+  return k === 0 || category === "exact" || category === "exact_independent";
+}
+
+/** Per-item odds: "1 in K" for random drops, "K needed" for fixed amounts. */
 export function formatChance(category: Category, k: number): string {
-  const exact = category === "exact" || category === "exact_independent";
-  return exact ? `${k} kc` : `1/${k}`;
+  return isFixed(category, k) ? `${k.toLocaleString("en")} needed` : `1 in ${k.toLocaleString("en")}`;
 }

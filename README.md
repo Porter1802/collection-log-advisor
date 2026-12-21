@@ -1,8 +1,16 @@
 # Collection Log Advisor
 
-A self-hosted web app that reproduces the **Log Adviser** collection-log planning sheet for Old School RuneScape, per player (RSN). It shows which activities are worth doing next, per-slot completion, and overall progress.
+A self-hosted web app that helps you decide what to do next in Old School RuneScape, based on your collection log and the **Log Adviser** planning sheet.
 
-All reference data comes from [Log Adviser by Main Mukkor](https://docs.google.com/spreadsheets/d/1leQSz5gJdO1IqjVuSVpIvpQIA0P6ah18DMR8otnojuE). Credit for the sheet and its numbers goes to Main Mukkor. The sheet is public and is not copied into this repository; the app downloads it at runtime and keeps versioned snapshots. Player collection logs come from [TempleOSRS](https://templeosrs.com). The last good copy of each is cached, so the app keeps working when either source is down.
+- **Tonight**: say how long you've got and get three suggestions: the activity with the most new slots, a slot most players have and you don't, and a rare one that's quick to get. Reroll, pin as a goal, or say "not interested".
+- **Chase**: every missing slot sorted by how many players have it and how long it should take you.
+- **Activities**, **Log**, **Progress** and **Friends**: the full ranked table, your log by section, new slots over time, and a comparison with another player.
+
+Suggestions skip activities you've hidden, ones the sheet's author advises against, and ones you don't have the level or quest for. Those requirements are a hand-checked list (`backend/cla/requirements.json`) that doesn't cover everything: an activity that isn't listed is never held back.
+
+All reference data comes from [Log Adviser by Main Mukkor](https://docs.google.com/spreadsheets/d/1leQSz5gJdO1IqjVuSVpIvpQIA0P6ah18DMR8otnojuE). Credit for the sheet and its numbers goes to Main Mukkor. The sheet is public and is not copied into this repository; the app downloads it at runtime and keeps versioned snapshots. Player collection logs come from [TempleOSRS](https://templeosrs.com). The share of players who have each slot, item names, log sections and prices come from the [OSRS Wiki](https://oldschool.runescape.wiki) (CC BY-NC-SA 3.0), and item icons from RuneLite's public cache. None of it is copied into this repository. The last good copy of each is cached, so the app keeps working when a source is down.
+
+The wiki's percentages are estimates from players who use WikiSync, and the newest slots have none yet (shown as "Unknown").
 
 ## Run it
 
@@ -45,10 +53,15 @@ Set these environment variables on the `app` service (for example under `environ
 | `SHEET_XLSX_PATH` | unset | Read this local xlsx instead of Google (offline use, tests) |
 | `TEMPLE_BASE_URL` | `https://templeosrs.com` | Temple API base URL |
 | `STATIC_DIR` | `/app/static` | Directory of the built frontend |
+| `REFERENCE_ENABLED` | `true` | Fetch wiki data, prices and icons. `false` makes no requests to those sites; Catch-up and Rare then stay empty |
+
+Outbound hosts: `docs.google.com` (sheet), `templeosrs.com` (logs, levels), `oldschool.runescape.wiki` (once a day), `prices.runescape.wiki` (every 6 hours) and `static.runelite.net` (each icon once, about 1,700 small files saved next to the database). Until an icon is saved, your browser loads it from RuneLite directly.
 
 ## Temple sync
 
-The app reads your collection log from TempleOSRS. To make it available, install the TempleOSRS plugin in RuneLite, enable its collection log sync, and open your collection log in-game so it uploads. Then open your RSN in the app; it syncs when you open the page, and "Sync now" forces a refresh (subject to the cooldown). If Temple is unreachable the app shows the last cached log. You can also tick slots manually on the Slots page.
+The app reads your collection log from TempleOSRS. To make it available, install the TempleOSRS plugin in RuneLite, enable its collection log sync, and open your collection log in-game so it uploads. Then open your RSN in the app; it syncs when you open the page, and "Sync now" forces a refresh (subject to the cooldown). If Temple is unreachable the app shows the last cached log. You can also tick slots yourself on the Log page.
+
+Skill levels and raid or clue counts come from Temple too, and shorten the estimate for slots that need a set number of completions. For anything else, open the activity and type how many you've done.
 
 ## Security
 
@@ -92,7 +105,7 @@ Frontend:
 cd frontend && npm ci && npx vitest run
 ```
 
-End-to-end smoke test (set `E2E_APP_PORT` / `E2E_TEMPLE_PORT` to change the default ports 8000 / 8765; needs a built frontend and a Chromium; uses the mini fixture sheet and a Temple stub, no network):
+End-to-end smoke test (set `E2E_APP_PORT` / `E2E_TEMPLE_PORT` to change the default ports 8000 / 8765, and `E2E_PYTHON` if Python isn't called `python3`; needs a built frontend and a Chromium; uses the mini fixture sheet and a Temple stub, no network):
 
 ```
 cd frontend && npm run build && PW_CHROMIUM_PATH=/path/to/chromium npx playwright test --trace off

@@ -4,6 +4,7 @@
 missing, so the cooldown stamp always has a row to live on.
 """
 
+import logging
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -19,9 +20,13 @@ from cla.temple.client import (
     TIMEOUT_SECONDS,
     TempleError,
     TempleLog,
+    TempleStats,
     default_client,
     fetch_temple_log,
+    fetch_temple_stats,
 )
+
+log_ = logging.getLogger(__name__)
 
 # An in-flight mark whose run() never happened expires after twice the Temple timeout.
 STALE_AFTER = timedelta(seconds=2 * TIMEOUT_SECONDS)
@@ -112,10 +117,12 @@ class SyncService:
             display = p.display_name if p is not None else key
         error: str | None = None
         log: TempleLog | None = None
+        stats: TempleStats | None = None
         try:
             client = self._client_factory()
             try:
                 log = fetch_temple_log(client, self._settings.temple_base_url, display)
+                stats = self._fetch_stats(client, display)
             finally:
                 client.close()
         except TempleError as exc:
@@ -129,8 +136,18 @@ class SyncService:
                     error = EMPTY_LOG_ERROR
                 else:
                     profiles.upsert_log(s, key, log, self._clock())
+            if stats is not None:
+                profiles.upsert_stats(s, key, stats, self._clock())
             profiles.set_sync_error(s, key, error)
             s.commit()
+
+    def _fetch_stats(self, client: httpx.Client, display: str) -> TempleStats | None:
+        """Levels and kills are a bonus: losing them must never fail a log sync."""
+        try:
+            return fetch_temple_stats(client, self._settings.temple_base_url, display)
+        except Exception:
+            log_.warning("Temple stats fetch failed", exc_info=True)
+            return None
 
     def status(self, key: str) -> SyncStatus:
         with self._lock:

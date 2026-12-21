@@ -1,9 +1,13 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
 
+from datetime import datetime, timezone
+
+from cla.api.context import completed_ids, load_player, unavailable
 from cla.api.deps import (
     DatasetDep,
     DatasetOptDep,
+    RefDep,
     SessionDep,
     SyncDep,
     existing_profile,
@@ -26,22 +30,13 @@ from cla.api.schemas import (
     SyncStatusOut,
 )
 from cla.db import profiles
-from cla.engine.calc import activity_detail, compute_activities
-from cla.engine.model import PlayerState, RateOverride
+from cla.engine.calc import activity_detail, compute_activities, slot_options
+from cla.engine.model import RateOverride
 from cla.engine.summary import compute_stats, slot_rows
 
 router = APIRouter(prefix="/api")
 # every /api/rsn/{rsn}... route validates the RSN before anything else runs
 rsn_router = APIRouter(prefix="/api", dependencies=[Depends(valid_rsn)])
-
-
-def _temple_items(s, key: str) -> frozenset[int]:
-    return profiles.completed_ids(profiles.get_log(s, key))
-
-
-def _player(s, key: str, ironman: bool) -> PlayerState:
-    completed = _temple_items(s, key) | profiles.item_overrides(s, key)
-    return PlayerState(completed, ironman, profiles.rate_overrides(s, key))
 
 
 @router.get("/rsns", response_model=list[KnownRsnOut])
@@ -92,31 +87,69 @@ def sync_now(rsn: str, s: SessionDep, sync: SyncDep, tasks: BackgroundTasks):
 @rsn_router.get("/rsn/{rsn}/activities", response_model=list[ActivityResultOut])
 def rsn_activities(rsn: str, s: SessionDep, ds: DatasetDep) -> list[ActivityResultOut]:
     p = existing_profile(s, rsn)
-    results = compute_activities(ds, _player(s, p.rsn_key, p.is_ironman))
-    return [ActivityResultOut.model_validate(r) for r in results]
+    results = compute_activities(ds, load_player(s, p.rsn_key, p.is_ironman))
+    hidden, blocked = unavailable(s, p.rsn_key, ds)
+    goals = profiles.goals(s, p.rsn_key)[1]
+    out = []
+    for r in results:
+        row = ActivityResultOut.model_validate(r)
+        row.hidden, row.goal, row.blocked = r.name in hidden, r.name in goals, blocked.get(r.name, [])
+        out.append(row)
+    return out
 
 
 @rsn_router.get("/rsn/{rsn}/activities/{activity_name:path}", response_model=ActivityDetailOut)
-def rsn_activity(rsn: str, activity_name: str, s: SessionDep, ds: DatasetDep) -> ActivityDetailOut:
+def rsn_activity(
+    rsn: str, activity_name: str, s: SessionDep, ds: DatasetDep, ref: RefDep
+) -> ActivityDetailOut:
     p = existing_profile(s, rsn)
-    detail = activity_detail(ds, _player(s, p.rsn_key, p.is_ironman), activity_name)
+    detail = activity_detail(ds, load_player(s, p.rsn_key, p.is_ironman), activity_name)
     if detail is None:
         raise HTTPException(status_code=404, detail="Unknown activity")
-    return ActivityDetailOut.model_validate(detail)
+    out = ActivityDetailOut.model_validate(detail)
+    hidden, blocked = unavailable(s, p.rsn_key, ds)
+    goal_items, goal_activities = profiles.goals(s, p.rsn_key)
+    out.result.hidden = activity_name in hidden
+    out.result.goal = activity_name in goal_activities
+    out.result.blocked = blocked.get(activity_name, [])
+    for it in out.items:
+        it.completion_pct = ref.data.completion.get(it.item_id)
+        it.price = ref.data.prices.get(it.item_id)
+        it.goal = it.item_id in goal_items
+    return out
 
 
 @rsn_router.get("/rsn/{rsn}/slots", response_model=list[SlotRowOut])
-def rsn_slots(rsn: str, s: SessionDep, ds: DatasetDep) -> list[SlotRowOut]:
-    key = existing_profile(s, rsn).rsn_key
-    rows = slot_rows(ds, _temple_items(s, key), profiles.item_overrides(s, key))
-    return [SlotRowOut.model_validate(r) for r in rows]
+def rsn_slots(rsn: str, s: SessionDep, ds: DatasetDep, ref: RefDep) -> list[SlotRowOut]:
+    p = existing_profile(s, rsn)
+    key = p.rsn_key
+    log = profiles.get_log(s, key)
+    dates = profiles.log_dates(log)
+    goals = profiles.goals(s, key)[0]
+    hidden, blocked = unavailable(s, key, ds)
+    # A route the player can and wants to do comes before a quicker one they can't or don't.
+    options = {
+        i: sorted(opts, key=lambda o: o.activity in blocked or o.activity in hidden)
+        for i, opts in slot_options(ds, load_player(s, key, p.is_ironman)).items()
+    }
+    out = []
+    for r in slot_rows(ds, profiles.completed_ids(log), profiles.item_overrides(s, key), options):
+        row = SlotRowOut.model_validate(r)
+        row.tabs = list(ref.data.tabs.get(r.item_id, ()))
+        row.completion_pct = ref.data.completion.get(r.item_id)
+        row.price = ref.data.prices.get(r.item_id)
+        row.goal = r.item_id in goals
+        row.blocked = bool(r.activities) and all(a in blocked or a in hidden for a in r.activities)
+        when = dates.get(r.item_id)
+        row.obtained_at = datetime.fromtimestamp(when, timezone.utc) if when else None
+        out.append(row)
+    return out
 
 
 @rsn_router.get("/rsn/{rsn}/stats", response_model=StatsOut)
 def rsn_stats(rsn: str, s: SessionDep, ds: DatasetDep) -> StatsOut:
     key = existing_profile(s, rsn).rsn_key
-    completed = _temple_items(s, key) | profiles.item_overrides(s, key)
-    return StatsOut.model_validate(compute_stats(ds, completed))
+    return StatsOut.model_validate(compute_stats(ds, completed_ids(s, key)))
 
 
 @rsn_router.put("/rsn/{rsn}/settings")

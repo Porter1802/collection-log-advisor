@@ -76,6 +76,10 @@ class ActivityResultOut(_Out):
     slots_total: int
     pct_complete: float
     tags: list[str]
+    # filled in by the RSN routes
+    hidden: bool = False
+    goal: bool = False
+    blocked: list[str] = []
 
 
 class ItemDetailOut(_Out):
@@ -86,6 +90,11 @@ class ItemDetailOut(_Out):
     difficulty: int
     state: Literal["completed", "active", "locked"]
     requires_previous: bool
+    done_towards: float
+    done_is_manual: bool
+    completion_pct: float | None = None
+    price: int | None = None
+    goal: bool = False
 
 
 class ActivityDetailOut(_Out):
@@ -119,6 +128,15 @@ class SlotRowOut(_Out):
     source: Literal["temple", "override"] | None
     overridden: bool
     activity_count: int
+    hours: float | None
+    activities: list[str]
+    locked: bool
+    tabs: list[str] = []
+    completion_pct: float | None = None
+    price: int | None = None
+    goal: bool = False
+    blocked: bool = False
+    obtained_at: datetime | None = None
 
 
 class RateOverrideIn(BaseModel):
@@ -143,3 +161,95 @@ class ItemOrphanOut(BaseModel):
 class OrphansOut(BaseModel):
     rates: list[RateOrphanOut]
     items: list[ItemOrphanOut]
+
+
+class PickOut(_Out):
+    kind: Literal["quick", "catchup", "rare", "goal"]
+    activity: str
+    item_id: int
+    item_name: str
+    hours: float
+    chance: float
+    share: float
+    any_slot: bool
+    completion_pct: float | None
+    slots_left: int
+    note: str
+    expected: float
+
+
+class PicksOut(_Out):
+    hours: float
+    has_completion: bool
+    quick: list[PickOut]
+    catchup: list[PickOut]
+    rare: list[PickOut]
+    goals: list[PickOut]
+
+
+class HiddenOut(BaseModel):
+    hidden: list[str]
+    blocked: dict[str, list[str]]
+
+
+class ProgressIn(BaseModel):
+    activity: str
+    item_id: int
+    done: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+
+
+class QuestsIn(BaseModel):
+    missing: list[str] = Field(max_length=500)
+
+
+class QuestsOut(BaseModel):
+    quests: list[str]
+    missing: list[str]
+
+
+class DropOut(BaseModel):
+    item_id: int
+    name: str
+    at: datetime
+    completion_pct: float | None
+
+
+class MonthOut(BaseModel):
+    month: str
+    count: int
+
+
+class DropsOut(BaseModel):
+    tracked_since: datetime | None
+    week: int
+    month: int
+    year: int
+    months: list[MonthOut]
+    recent: list[DropOut]
+
+
+class CompareSlotOut(BaseModel):
+    item_id: int
+    name: str
+    hours: float | None
+    activity: str | None
+    completion_pct: float | None
+
+
+class CompareOut(BaseModel):
+    me: str
+    them: str
+    my_total: int
+    their_total: int
+    both: int
+    total: int
+    only_them: list[CompareSlotOut]
+    only_me: list[CompareSlotOut]
+
+
+class ReferenceOut(BaseModel):
+    completion_count: int
+    completion_updated_at: datetime | None
+    wiki_fetched_at: datetime | None
+    prices_fetched_at: datetime | None
+    errors: dict[str, str]

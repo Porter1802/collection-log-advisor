@@ -1,5 +1,11 @@
 import type {
   ActivityDetail,
+  Compare,
+  Drops,
+  Hidden,
+  Picks,
+  Quests,
+  ReferenceStatus,
   CooldownBody,
   NoDatasetBody,
   ActivityResult,
@@ -105,4 +111,21 @@ export const api = {
   clearRate: (rsn: string, name: string) =>
     request<void>("DELETE", `${rsnPath(rsn)}/rates/${enc(name)}`),
   orphans: (rsn: string) => request<Orphans>("GET", `${rsnPath(rsn)}/orphans`),
+
+  reference: () => request<ReferenceStatus>("GET", "/api/reference"),
+  picks: (rsn: string, hours: number) =>
+    request<Picks>("GET", `${rsnPath(rsn)}/picks?hours=${hours}`),
+  setGoal: (rsn: string, kind: "slot" | "activity", ref: string | number, on: boolean) =>
+    request<void>(on ? "PUT" : "DELETE", `${rsnPath(rsn)}/goals/${kind}/${enc(String(ref))}`),
+  hidden: (rsn: string) => request<Hidden>("GET", `${rsnPath(rsn)}/hidden`),
+  setHidden: (rsn: string, name: string, on: boolean) =>
+    request<void>(on ? "PUT" : "DELETE", `${rsnPath(rsn)}/hidden/${enc(name)}`),
+  setProgress: (rsn: string, activity: string, itemId: number, done: number | null) =>
+    request<void>("PUT", `${rsnPath(rsn)}/progress`, { activity, item_id: itemId, done }),
+  quests: (rsn: string) => request<Quests>("GET", `${rsnPath(rsn)}/quests`),
+  setQuests: (rsn: string, missing: string[]) =>
+    request<void>("PUT", `${rsnPath(rsn)}/quests`, { missing }),
+  drops: (rsn: string) => request<Drops>("GET", `${rsnPath(rsn)}/drops`),
+  compare: (rsn: string, other: string) =>
+    request<Compare>("GET", `${rsnPath(rsn)}/compare/${enc(other)}`),
 };

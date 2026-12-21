@@ -26,9 +26,9 @@ describe("formatPct", () => {
 
 describe("formatChance", () => {
   it("shows 1/K for random and K for exact categories", () => {
-    expect(formatChance("neither", 128)).toBe("1/128");
-    expect(formatChance("independent", 50)).toBe("1/50");
-    expect(formatChance("exact", 40)).toBe("40 kc");
-    expect(formatChance("exact_independent", 12)).toBe("12 kc");
+    expect(formatChance("neither", 128)).toBe("1 in 128");
+    expect(formatChance("independent", 50)).toBe("1 in 50");
+    expect(formatChance("exact", 40)).toBe("40 needed");
+    expect(formatChance("exact_independent", 12)).toBe("12 needed");
   });
 });

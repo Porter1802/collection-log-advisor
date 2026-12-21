@@ -48,7 +48,9 @@ def fetch(payload=None, status=200, **kw):
 
 
 def test_url_plus_for_spaces():
-    assert temple_url(BASE, "Iron Man").endswith("player=Iron+Man&categories=all&onlyitems=1")
+    assert temple_url(BASE, "Iron Man").endswith(
+        "player=Iron+Man&categories=all&onlyitems=1&dateformat=unix"
+    )
     assert "player=a%26b" in temple_url(BASE, "a&b")
 
 
