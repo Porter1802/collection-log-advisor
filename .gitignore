@@ -5,3 +5,6 @@ __pycache__/
 node_modules/
 dist/
 *.tsbuildinfo
+data/
+frontend/test-results/
+frontend/playwright-report/
