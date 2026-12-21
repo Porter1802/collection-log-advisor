@@ -14,3 +14,35 @@ nav a.active { color: #fff; border-bottom: 2px solid #6cb2ff; }
 .main { flex: 1; padding: 1rem; max-width: 1200px; width: 100%; box-sizing: border-box; margin: 0 auto; }
 .footer { padding: 0.8rem 1rem; font-size: 0.85rem; text-align: center; border-top: 1px solid #2c3037; }
 .muted { color: #8a8f98; }
+
+.syncbar { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; padding: 0.5rem 0.8rem; margin-bottom: 0.8rem; background: #1d2026; border-radius: 4px; }
+.syncbar.warn { background: #3d3000; color: #ffe2a8; }
+.error { color: #ff8a8a; }
+.empty { padding: 1rem; background: #1d2026; border-radius: 4px; }
+.filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: 0.5rem; }
+input.num { width: 4rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.5rem; }
+.chip { background: #2a2e35; color: #cfd3da; border-radius: 999px; padding: 0.15rem 0.6rem; }
+.chip.include { background: #1f6f3a; color: #fff; }
+.chip.exclude { background: #8a2a2a; color: #fff; }
+.with-drawer { display: flex; gap: 1rem; align-items: flex-start; }
+table.activities { border-collapse: collapse; flex: 1; font-size: 0.9rem; }
+table.activities th, table.activities td { padding: 0.3rem 0.5rem; border-bottom: 1px solid #2c3037; text-align: left; }
+table.activities tbody tr { cursor: pointer; }
+table.activities tbody tr:hover, table.activities tr[data-selected="true"] { background: #1d2026; }
+table.activities tr.done { opacity: 0.55; }
+.th-btn { background: none; color: inherit; padding: 0; font-weight: 600; }
+td.muted, th.muted { color: #8a8f98; }
+.drawer { width: 22rem; flex-shrink: 0; background: #1d2026; padding: 0.8rem; border-radius: 4px; position: sticky; top: 0.5rem; max-height: 95vh; overflow: auto; }
+.drawer-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: start; }
+.drawer-head h3 { margin: 0; font-size: 1rem; }
+.rate-form { display: flex; flex-direction: column; gap: 0.5rem; }
+.rate-form label { display: flex; flex-direction: column; gap: 0.2rem; }
+.row { display: flex; gap: 0.5rem; }
+.custom { background: #2f6fd0; border-radius: 3px; padding: 0 0.3rem; font-size: 0.75rem; }
+table.items { width: 100%; font-size: 0.85rem; border-collapse: collapse; }
+table.items td, table.items th { text-align: left; padding: 0.2rem 0.3rem; border-bottom: 1px solid #2c3037; }
+.badge { padding: 0 0.4rem; border-radius: 3px; font-size: 0.75rem; }
+.badge.completed { background: #1f6f3a; }
+.badge.active { background: #2f6fd0; }
+.badge.locked { background: #444; }

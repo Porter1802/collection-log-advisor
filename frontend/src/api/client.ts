@@ -1,5 +1,7 @@
 import type {
   ActivityDetail,
+  CooldownBody,
+  NoDatasetBody,
   ActivityResult,
   DatasetInfo,
   KnownRsn,
@@ -13,19 +15,42 @@ import type {
   SyncStatus,
 } from "./types";
 
+function describeDetail(body: unknown, status: number): string {
+  if (body && typeof body === "object" && "detail" in body) {
+    const d = (body as { detail: unknown }).detail;
+    if (typeof d === "string") return d;
+    if (Array.isArray(d)) {
+      const msgs = d
+        .map((x) =>
+          x && typeof x === "object" && "msg" in x ? String((x as { msg: unknown }).msg) : null,
+        )
+        .filter((m): m is string => m !== null);
+      if (msgs.length) return msgs.join("; ");
+    }
+    return JSON.stringify(d);
+  }
+  return `HTTP ${status}`;
+}
+
 export class ApiError extends Error {
   status: number;
   body: unknown;
   constructor(status: number, body: unknown) {
-    const detail =
-      body && typeof body === "object" && "detail" in body
-        ? String((body as { detail: unknown }).detail)
-        : `HTTP ${status}`;
-    super(detail);
+    super(describeDetail(body, status));
     this.name = "ApiError";
     this.status = status;
     this.body = body;
   }
+}
+
+/** 429 from POST /sync while the per-RSN cooldown is active. */
+export function isCooldownError(e: unknown): e is ApiError & { body: CooldownBody } {
+  return e instanceof ApiError && e.status === 429;
+}
+
+/** 503 from computed endpoints when no dataset has been imported yet. */
+export function isNoDatasetError(e: unknown): e is ApiError & { body: NoDatasetBody } {
+  return e instanceof ApiError && e.status === 503;
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
