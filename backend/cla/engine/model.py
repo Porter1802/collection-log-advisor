@@ -99,7 +99,7 @@ class ActivityResult:
     fastest_slot: str | None
     easiest_item_id: int | None
     easiest_slot: str | None
-    difficulty: float | None
+    difficulty: int | None
     slots_left: int
     slots_total: int
     pct_complete: float
@@ -111,7 +111,7 @@ class ItemDetail:
     item_id: int
     name: str
     category: Literal["neither", "independent", "exact", "exact_independent"]
-    k: float | None
+    k: float
     difficulty: int
     state: Literal["completed", "active", "locked"]
     requires_previous: bool
